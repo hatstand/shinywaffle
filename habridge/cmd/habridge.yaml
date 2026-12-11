@@ -11,7 +11,13 @@ mqtt:
 # Each zone becomes one Home Assistant device. Every radiator in a zone gets
 # the same command.
 #
-#   protocol:  legacy (default)
+#   protocol:  legacy (default), or tempco for the Tempco RF Deco Delta
+#              radiators. tempco is UNVERIFIED on hardware: the radio
+#              frequency and pairing still need checking with a real
+#              radiator. Tempco addresses are the radiators' 4-byte IDs,
+#              and the zone also needs remote: the 4-byte ID of the wall
+#              remote they are paired with, which shinywaffle sends as.
+#              Both IDs are in the remote's packets (see PR 33).
 #   mode:      switch (default): an on/off switch, for Home Assistant's
 #              Generic Thermostat or Better Thermostat to drive. On is
 #              comfort at 30°C and off is frost at 10°C, as the old
@@ -19,6 +25,14 @@ mqtt:
 #              setpoint: a climate entity with real setpoints and presets,
 #              and the radiator regulates on its own sensor.
 #   off:       frost (default) or off (real off, legacy only).
+#
+# Example tempco zone (not enabled):
+#
+#   - name: Bedroom
+#     protocol: tempco
+#     remote: d030532d
+#     addresses: ["d0e4b009"]
+#     mode: setpoint
 zones:
   - name: Study
     addresses: ["2e04"]

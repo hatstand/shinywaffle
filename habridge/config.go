@@ -9,6 +9,7 @@ import (
 
 	"github.com/hatstand/shinywaffle/protocol"
 	"github.com/hatstand/shinywaffle/protocol/legacy"
+	"github.com/hatstand/shinywaffle/protocol/tempco"
 	"gopkg.in/yaml.v3"
 )
 
@@ -55,10 +56,31 @@ type ZoneConfig struct {
 	Addresses []string `yaml:"addresses"`
 	Mode      string   `yaml:"mode"`
 	Off       string   `yaml:"off"`
+	// Remote is the hex ID that tempco packets come from. Use the ID of
+	// the wall remote the radiators are paired with.
+	Remote string `yaml:"remote"`
 }
 
-var protocols = map[string]protocol.Protocol{
-	legacy.Protocol{}.Name(): legacy.Protocol{},
+// protocols builds each protocol from its zone's configuration.
+var protocols = map[string]func(ZoneConfig) (protocol.Protocol, error){
+	"legacy": func(zc ZoneConfig) (protocol.Protocol, error) {
+		if zc.Remote != "" {
+			return nil, fmt.Errorf("remote is only for tempco zones")
+		}
+		return legacy.Protocol{}, nil
+	},
+	"tempco": func(zc ZoneConfig) (protocol.Protocol, error) {
+		if zc.Remote == "" {
+			return nil, fmt.Errorf("tempco zones need the paired remote's ID in remote")
+		}
+		b, err := hex.DecodeString(strings.TrimSpace(zc.Remote))
+		if err != nil || len(b) != 4 {
+			return nil, fmt.Errorf("remote %q is not a 4-byte hex ID", zc.Remote)
+		}
+		p := tempco.Protocol{}
+		copy(p.Remote[:], b)
+		return p, nil
+	},
 }
 
 // Zone is a validated zone.
@@ -136,9 +158,13 @@ func (zc ZoneConfig) validate() (Zone, error) {
 	if zc.Protocol == "" {
 		zc.Protocol = "legacy"
 	}
-	p, ok := protocols[zc.Protocol]
+	build, ok := protocols[zc.Protocol]
 	if !ok {
 		return z, fmt.Errorf("zone %q: unknown protocol %q", zc.Name, zc.Protocol)
+	}
+	p, err := build(zc)
+	if err != nil {
+		return z, fmt.Errorf("zone %q: %w", zc.Name, err)
 	}
 	z.Protocol = p
 	if len(zc.Addresses) == 0 {

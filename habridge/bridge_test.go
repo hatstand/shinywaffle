@@ -11,6 +11,7 @@ import (
 
 	"github.com/hatstand/shinywaffle"
 	"github.com/hatstand/shinywaffle/protocol"
+	"github.com/hatstand/shinywaffle/protocol/tempco"
 	"github.com/hatstand/shinywaffle/radiotest"
 	"github.com/hatstand/shinywaffle/scheduler"
 )
@@ -197,6 +198,11 @@ func TestConfigErrors(t *testing.T) {
 		{"bad hex", "mqtt: {broker: x}\nzones: [{name: A, addresses: ['zz']}]", "not hex"},
 		{"wrong length", "mqtt: {broker: x}\nzones: [{name: A, addresses: ['2e0401']}]", "2 bytes"},
 		{"bad mode", "mqtt: {broker: x}\nzones: [{name: A, addresses: ['2e04'], mode: auto}]", "mode must be"},
+		{"tempco without remote", "mqtt: {broker: x}\nzones: [{name: A, protocol: tempco, addresses: ['d0e4b009']}]", "need the paired remote"},
+		{"tempco bad remote", "mqtt: {broker: x}\nzones: [{name: A, protocol: tempco, remote: d030, addresses: ['d0e4b009']}]", "4-byte hex ID"},
+		{"tempco short address", "mqtt: {broker: x}\nzones: [{name: A, protocol: tempco, remote: d030532d, addresses: ['2e04']}]", "4 bytes"},
+		{"tempco real off", "mqtt: {broker: x}\nzones: [{name: A, protocol: tempco, remote: d030532d, addresses: ['d0e4b009'], off: 'off'}]", "no real off"},
+		{"legacy with remote", "mqtt: {broker: x}\nzones: [{name: A, remote: d030532d, addresses: ['2e04']}]", "only for tempco"},
 		{"duplicate", "mqtt: {broker: x}\nzones: [{name: A b, addresses: ['2e04']}, {name: a-B, addresses: ['2e05']}]", "same id"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -265,4 +271,46 @@ func TestGoldenSwitchOnMatchesController(t *testing.T) {
 	if client.retained["shinywaffle/study/state"] == "" {
 		t.Errorf("no retained state for the study; retained topics: %v", topics)
 	}
+}
+
+func TestTempcoZone(t *testing.T) {
+	cfg, zones, err := ParseConfig([]byte(`
+mqtt: {broker: tcp://broker:1883}
+zones:
+  - name: Bedroom
+    protocol: tempco
+    remote: d030532d
+    addresses: ["d0e4b009"]
+    mode: setpoint
+`), func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, ok := zones[0].Protocol.(tempco.Protocol); !ok || p.Remote != [4]byte{0xd0, 0x30, 0x53, 0x2d} {
+		t.Fatalf("got protocol %#v", zones[0].Protocol)
+	}
+	client := newFakeClient()
+	sender := &fakeSender{}
+	b := New(cfg.MQTT, zones, client, sender)
+	if err := b.Start(); err != nil {
+		t.Fatal(err)
+	}
+	var discovery string
+	for _, p := range client.take() {
+		if strings.HasPrefix(p, "homeassistant/climate/") {
+			discovery = p
+		}
+	}
+	// No auto: the schedule would live on the remote.
+	if !strings.Contains(discovery, `"modes":["off","heat"]`) || !strings.Contains(discovery, `"model":"tempco radiator"`) {
+		t.Errorf("discovery: %s", discovery)
+	}
+	client.send(t, "shinywaffle/bedroom/mode/set", "heat")
+	client.send(t, "shinywaffle/bedroom/preset/set", "eco")
+	client.send(t, "shinywaffle/bedroom/mode/set", "off")
+	check(t, sender.sets,
+		"Bedroom [d0e4b009] comfort 20/17/10",
+		"Bedroom [d0e4b009] eco 20/17/10",
+		"Bedroom [d0e4b009] frost 20/17/10",
+	)
 }
