@@ -141,3 +141,26 @@ The profiles go from strict to permissive:
 * `sync16`: accepts a single 16-bit sync word.
 * `wide`: `sync16` with a 203 kHz receive filter instead of 58 kHz.
 * `raw`: no sync word. Captures 60 bytes whenever the signal is strong and searches them in software for a preamble, the sync word (in either polarity) and a valid packet, with and without whitening.
+
+## Home Assistant
+
+The `habridge` service exposes the radiators to Home Assistant over MQTT, using MQTT discovery, so each zone appears as a device with no Home Assistant configuration.
+
+Only one service can own the radio, so the `HEATING_CONTROLLER` device variable picks one. The other service idles.
+
+| Variable | Meaning |
+|---|---|
+| `HEATING_CONTROLLER` | `control` (default): the original calendar and PID controller. `habridge`: Home Assistant. |
+| `MQTT_BROKER` | Broker URL, e.g. `tcp://homeassistant.local:1883`. Overrides `habridge/cmd/habridge.yaml`. |
+| `MQTT_USERNAME`, `MQTT_PASSWORD` | Broker credentials, e.g. a Home Assistant user for the Mosquitto add-on. |
+
+To switch over:
+
+1. In Home Assistant, install the Mosquitto broker add-on and the MQTT integration.
+2. Set `MQTT_BROKER`, `MQTT_USERNAME` and `MQTT_PASSWORD`, then set `HEATING_CONTROLLER` to `habridge`.
+3. Each zone appears as a device with an on/off switch and a Resend button. Nothing is sent to a zone until Home Assistant sets it.
+4. For the old behaviour, wrap each switch in a [Generic Thermostat](https://www.home-assistant.io/integrations/generic_thermostat/) with that room's temperature sensor, and schedule it with Home Assistant's schedule helper.
+
+Set `HEATING_CONTROLLER` back to `control` to return to the original controller.
+
+Zones, radiator addresses and each zone's mode (`switch` or `setpoint`) are in `habridge/cmd/habridge.yaml`.
