@@ -28,8 +28,10 @@ The FSK deviation hasn't been measured. Check it before transmitting.
 
 ## Traffic pattern
 
-* **One-way.** With the radiator powered off, the remote didn't retry or show
-  any warning, and no replies were ever seen.
+* **One-way in normal use.** With the radiator powered off, the remote didn't
+  retry or show any warning, and the radiator never replied to state
+  packets. **Pairing is two-way**, though: the radiator echoes each pairing
+  packet back (see below), so it does have a transmitter.
 * Each change sends **two packets about 0.5 s apart**: a short one (42 bytes)
   and a long one (49 bytes). The long one is the short one plus a clock field.
 * Every ~4 minutes (231–236 s) the remote **re-sends its full state**
@@ -50,8 +52,10 @@ the short packet.
 
 ```
 off  bytes              meaning
- 0   d0 30 53 2d c6     ID A (remote?) - fixed
- 5   d0 e4 b0 09 8d     ID B (radiator?) - fixed
+ 0   d0 30 53 2d        source ID (the remote)
+ 4   c6                 ? fixed; stays in place when the IDs swap
+ 5   d0 e4 b0 09        destination ID (the radiator)
+ 9   8d                 message type? (pairing packets have 00/01 here)
 10   00 01 04           ? fixed
 13   8a TT TT MM        setpoint: TT TT = °F × 10, big-endian; MM = mode
 17   4b RR RR           room temperature from the remote: °F × 10, big-endian
@@ -69,10 +73,34 @@ inserts an extra field. This is unconfirmed.
 
 ### IDs
 
-Two fixed 5-byte groups, both starting with `d0`. Probably "from" and "to"
-addresses, with `d0` as a type prefix. With only one remote and one radiator
-available, we couldn't tell which is which. Since the link is one-way, the
-remote ID is most likely a pairing check on the radiator.
+Two 4-byte IDs: source then destination. The pairing capture shows the
+remote is `d0 30 53 2d` and the radiator is `d0 e4 b0 09`: the radiator's
+replies have them swapped. The `c6` between them stays put, so it isn't part
+of either ID. Both IDs start with `d0`, which may be a manufacturer or
+product prefix.
+
+### Pairing
+
+Captured 14:31:05. The radiator was put in pairing mode (button B held for
+5 s), then `rF INI` was selected on the remote. Four 13-byte packets, 20–30
+ms apart:
+
+```
++0 ms   d030532d c6 d0e4b009 00 00 | b6e2   remote   -> radiator, step 0
++21 ms  d0e4b009 c6 d030532d 00 00 | 6adc   radiator -> remote,   step 0
++28 ms  d030532d c6 d0e4b009 01 00 | b772   remote   -> radiator, step 1
++61 ms  d0e4b009 c6 d030532d 01 00 | 6b4c   radiator -> remote,   step 1
+```
+
+(After the `|` is the inner CRC-16/MODBUS, as transmitted.) The format is the same as everywhere else: the same IDs,
+`c6`, and the inner CRC. There's no key exchange, so pairing a new
+controller under its own ID looks feasible. We don't know whether the
+radiator accepts more than one remote, or whether pairing a new ID would
+drop the existing remote.
+
+After pairing, the remote's state packets changed `24 7f 45` to `24 5f 45`
+in the fixed block, and the first one also had `bb c5` instead of `bb 81`.
+These are unexplained so far.
 
 ### Setpoint and mode
 
@@ -142,7 +170,6 @@ Source: the Tempco "RF Deco Delta" manual (English section).
 
 ## Unknowns
 
-* Which ID is the remote and which is the radiator.
 * The fixed block `3b 00 8e 0a 24 7f 45 00 00 e1 00 64 00 00`, and the
   `00 01 04`, `0e 00` and `bb 81 00 00` fields. They never changed, so they
   can probably be replayed as-is.
