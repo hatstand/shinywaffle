@@ -9,10 +9,9 @@ import (
 	"time"
 
 	"github.com/hatstand/shinywaffle/config"
+	"github.com/hatstand/shinywaffle/hwio"
 	"github.com/hatstand/shinywaffle/radio"
 	"github.com/jonboulle/clockwork"
-	"github.com/kidoman/embd"
-	_ "github.com/kidoman/embd/host/rpi"
 )
 
 var gdo0pin = flag.Int("gdo0", 25, "GPIO pin connected to CC1101 GDO0 (BCM numbering)")
@@ -152,37 +151,37 @@ func convertRSSI(rssi int) int {
 }
 
 type CC1101 struct {
-	bus embd.SPIBus
+	bus hwio.SPIBus
 	// Configured to emit a rising edge on receiving packets that pass the CRC check.
 	// See IOCFG0.
-	gdo0 embd.DigitalPin
+	gdo0 hwio.Pin
 	// Configured to emit a rising edge when the sync word has been transmitted
 	// and to emit a falling edge once a packet has been transmitted.
 	// See IOCFG2.
-	gdo2 embd.DigitalPin
+	gdo2 hwio.Pin
 	lock sync.Mutex
 }
 
 // Hardware is the boundary between this package and the Raspberry Pi: SPI,
-// GPIO and time. Production uses embd and the real clock; tests swap it with
+// GPIO and time. Production uses periph.io (via hwio) and the real clock; tests swap it with
 // SetHardwareForTest to record every interaction with the radio.
 type Hardware struct {
 	InitSPI   func() error
 	InitGPIO  func() error
 	CloseSPI  func() error
 	CloseGPIO func() error
-	NewSPIBus func(mode, channel byte, speed, bpw, delay int) embd.SPIBus
-	NewPin    func(key interface{}) (embd.DigitalPin, error)
+	NewSPIBus func(mode, channel byte, speed, bpw, delay int) (hwio.SPIBus, error)
+	NewPin    func(n int) (hwio.Pin, error)
 	Clock     clockwork.Clock
 }
 
 var defaultHardware = Hardware{
-	InitSPI:   embd.InitSPI,
-	InitGPIO:  embd.InitGPIO,
-	CloseSPI:  embd.CloseSPI,
-	CloseGPIO: embd.CloseGPIO,
-	NewSPIBus: embd.NewSPIBus,
-	NewPin:    embd.NewDigitalPin,
+	InitSPI:   hwio.Init,
+	InitGPIO:  hwio.Init,
+	CloseSPI:  hwio.Close,
+	CloseGPIO: hwio.Close,
+	NewSPIBus: hwio.OpenSPI,
+	NewPin:    hwio.OpenPin,
 	Clock:     clockwork.NewRealClock(),
 }
 
@@ -208,15 +207,23 @@ func openHardware() (*CC1101, error) {
 	if err != nil {
 		return nil, err
 	}
-	gdo0.SetDirection(embd.In)
+	if err := gdo0.In(); err != nil {
+		return nil, err
+	}
 
 	gdo2, err := hw.NewPin(*gdo2pin)
 	if err != nil {
 		return nil, err
 	}
-	gdo2.SetDirection(embd.In)
+	if err := gdo2.In(); err != nil {
+		return nil, err
+	}
 
-	bus := hw.NewSPIBus(embd.SPIMode0, 0, 50000, 8, 0)
+	// SPI mode 0, /dev/spidev0.0, 50 kHz, 8 bits per word, no delay.
+	bus, err := hw.NewSPIBus(0, 0, 50000, 8, 0)
+	if err != nil {
+		return nil, err
+	}
 
 	return &CC1101{
 		bus:  bus,
@@ -265,7 +272,7 @@ func NewCC1101(packetCh chan<- []byte) CC1101 {
 		cc1101.SetRx()
 
 		log.Print("Waiting for packets...")
-		cc1101.gdo0.Watch(embd.EdgeRising, func(pin embd.DigitalPin) {
+		cc1101.gdo0.Watch(hwio.EdgeRising, func() {
 			log.Println("Packet arrived")
 			defer cc1101.SetRx()
 			defer cc1101.SetIdle()
@@ -529,9 +536,14 @@ func (c *CC1101) Send(packet []byte) error {
 
 	ctx, cancel := clockwork.WithTimeout(context.Background(), hw.Clock, 5*time.Second)
 	defer cancel()
-	doneCh := make(chan interface{})
-	if err := c.gdo2.Watch(embd.EdgeFalling, func(dp embd.DigitalPin) {
-		doneCh <- nil
+	// Buffered and never blocking, so a late edge after a timeout cannot
+	// wedge the watcher (StopWatching waits for the handler to return).
+	doneCh := make(chan interface{}, 1)
+	if err := c.gdo2.Watch(hwio.EdgeFalling, func() {
+		select {
+		case doneCh <- nil:
+		default:
+		}
 	}); err != nil {
 		return fmt.Errorf("Error waiting for packet send: %w", err)
 	}

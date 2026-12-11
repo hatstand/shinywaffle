@@ -4,19 +4,19 @@ import (
 	"testing"
 
 	"github.com/golang/mock/gomock"
+	"github.com/hatstand/shinywaffle/hwio"
 	"github.com/hatstand/shinywaffle/mocks"
-	"github.com/kidoman/embd"
 
 	. "github.com/smartystreets/goconvey/convey"
 )
 
-func WithBusAndPins(t *testing.T, f func(bus *mocks.MockSPIBus, gdo0 *mocks.MockDigitalPin, gdo2 *mocks.MockDigitalPin, cc1101 *CC1101)) func() {
+func WithBusAndPins(t *testing.T, f func(bus *mocks.MockSPIBus, gdo0 *mocks.MockPin, gdo2 *mocks.MockPin, cc1101 *CC1101)) func() {
 	return func() {
 		mock := gomock.NewController(t)
 		defer mock.Finish()
 		bus := mocks.NewMockSPIBus(mock)
-		gdo0 := mocks.NewMockDigitalPin(mock)
-		gdo2 := mocks.NewMockDigitalPin(mock)
+		gdo0 := mocks.NewMockPin(mock)
+		gdo2 := mocks.NewMockPin(mock)
 		cc1101 := &CC1101{
 			bus:  bus,
 			gdo0: gdo0,
@@ -27,7 +27,7 @@ func WithBusAndPins(t *testing.T, f func(bus *mocks.MockSPIBus, gdo0 *mocks.Mock
 }
 
 func WithBus(t *testing.T, f func(bus *mocks.MockSPIBus, cc1101 *CC1101)) func() {
-	return WithBusAndPins(t, func(bus *mocks.MockSPIBus, gdo0 *mocks.MockDigitalPin, gdo2 *mocks.MockDigitalPin, cc1101 *CC1101) {
+	return WithBusAndPins(t, func(bus *mocks.MockSPIBus, gdo0 *mocks.MockPin, gdo2 *mocks.MockPin, cc1101 *CC1101) {
 		f(bus, cc1101)
 	})
 }
@@ -82,7 +82,7 @@ func TestSetState(t *testing.T) {
 }
 
 func TestSendPacket(t *testing.T) {
-	Convey("Send", t, WithBusAndPins(t, func(bus *mocks.MockSPIBus, gdo0 *mocks.MockDigitalPin, gdo2 *mocks.MockDigitalPin, cc1101 *CC1101) {
+	Convey("Send", t, WithBusAndPins(t, func(bus *mocks.MockSPIBus, gdo0 *mocks.MockPin, gdo2 *mocks.MockPin, cc1101 *CC1101) {
 		packet := []byte{0x42, 0x43, 0x44}
 		gomock.InOrder(
 			// Write the packet length.
@@ -92,9 +92,9 @@ func TestSendPacket(t *testing.T) {
 			// Switch to send mode.
 			bus.EXPECT().TransferAndReceiveData([]byte{STX, 0x00}),
 			// Wait for packet data to transmit (falling edge on gdo2).
-			gdo2.EXPECT().Watch(embd.EdgeFalling, gomock.Any()).Do(
-				func(edge embd.Edge, cb func(dp embd.DigitalPin)) {
-					go cb(gdo2)
+			gdo2.EXPECT().Watch(hwio.EdgeFalling, gomock.Any()).Do(
+				func(edge hwio.Edge, cb func()) {
+					go cb()
 				},
 			),
 			gdo2.EXPECT().StopWatching(),
@@ -108,7 +108,7 @@ func TestSendPacket(t *testing.T) {
 }
 
 func TestReceivePacket(t *testing.T) {
-	Convey("Send", t, WithBusAndPins(t, func(bus *mocks.MockSPIBus, gdo0 *mocks.MockDigitalPin, gdo2 *mocks.MockDigitalPin, cc1101 *CC1101) {
+	Convey("Send", t, WithBusAndPins(t, func(bus *mocks.MockSPIBus, gdo0 *mocks.MockPin, gdo2 *mocks.MockPin, cc1101 *CC1101) {
 		addr := byte(RXFIFO | READ_BURST)
 		packet := []byte{0x42, 0x43, 0x44}
 		response := []byte{0x00}

@@ -17,7 +17,6 @@ require (
 	github.com/grpc-ecosystem/grpc-gateway v1.16.0
 	github.com/jonboulle/clockwork v0.5.0
 	github.com/jonstaryuk/gcloudzap v0.1.1
-	github.com/kidoman/embd v0.0.0-20170508013040-d3d8c0c5c68d
 	github.com/lestrrat/go-jwx v0.9.1
 	github.com/patrickmn/go-cache v2.1.0+incompatible
 	github.com/pbnjay/pixfont v0.0.0-20200714042608-33b744692567
@@ -39,7 +38,9 @@ require (
 	google.golang.org/genproto/googleapis/api v0.0.0-20261208174415-ec42e8b014cb
 	google.golang.org/grpc v1.86.0
 	gopkg.in/yaml.v3 v3.0.1
-	periph.io/x/periph v3.6.8+incompatible
+	periph.io/x/conn/v3 v3.7.3
+	periph.io/x/devices/v3 v3.7.4
+	periph.io/x/host/v3 v3.8.5
 )
 
 require (
@@ -60,7 +61,6 @@ require (
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0 // indirect
-	github.com/golang/glog v1.2.5 // indirect
 	github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8 // indirect
 	github.com/google/s2a-go v0.1.11 // indirect
 	github.com/google/uuid v1.6.0 // indirect
