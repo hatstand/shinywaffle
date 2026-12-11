@@ -39,6 +39,10 @@ const (
 	// ModeSetpoint exposes a climate entity with real setpoints, and the
 	// radiator regulates on its own sensor.
 	ModeSetpoint = "setpoint"
+	// ModeRoomFed is ModeSetpoint, but the radiator regulates on a room
+	// temperature that Home Assistant sends, for protocols that carry
+	// one. Home Assistant sets it through a number entity.
+	ModeRoomFed = "room-fed"
 )
 
 // Off behaviours.
@@ -184,8 +188,12 @@ func (zc ZoneConfig) validate() (Zone, error) {
 	case "":
 		z.Mode = ModeSwitch
 	case ModeSwitch, ModeSetpoint:
+	case ModeRoomFed:
+		if !p.Capabilities().RoomTemp {
+			return z, fmt.Errorf("zone %q: protocol %s can't send a room temperature, so it can't be %s", zc.Name, p.Name(), ModeRoomFed)
+		}
 	default:
-		return z, fmt.Errorf("zone %q: mode must be %q or %q", zc.Name, ModeSwitch, ModeSetpoint)
+		return z, fmt.Errorf("zone %q: mode must be %q, %q or %q", zc.Name, ModeSwitch, ModeSetpoint, ModeRoomFed)
 	}
 	switch zc.Off {
 	case "", OffFrost:

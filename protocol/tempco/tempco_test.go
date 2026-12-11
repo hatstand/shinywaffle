@@ -315,3 +315,33 @@ func TestCapabilities(t *testing.T) {
 		t.Error("RoomTemp should be true")
 	}
 }
+
+// A room temperature past RoomTempUntil is dropped: the radiator goes back
+// to its own sensor.
+func TestEncodeStaleRoomTemperature(t *testing.T) {
+	p := Protocol{Remote: remote, Now: clockAt(12, 0, 0)}
+	room := float32(18.5)
+	for _, tc := range []struct {
+		name  string
+		until time.Time
+		flags byte
+		room  uint16
+	}{
+		{"no expiry", time.Time{}, 0x5b, 0x028d},
+		{"fresh", time.Date(2026, 12, 11, 12, 0, 1, 0, time.UTC), 0x5b, 0x028d},
+		{"stale", time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC), 0x5f, Fahrenheit10(20)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			frames, err := p.Encode(radiator, protocol.Command{Mode: protocol.Comfort, Comfort: 20, RoomTemp: &room, RoomTempUntil: tc.until})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, f := range frames {
+				b := f.Payload
+				if b[25] != tc.flags || uint16(b[18])<<8|uint16(b[19]) != tc.room {
+					t.Errorf("flags %02x room %04x, want %02x %04x", b[25], uint16(b[18])<<8|uint16(b[19]), tc.flags, tc.room)
+				}
+			}
+		})
+	}
+}

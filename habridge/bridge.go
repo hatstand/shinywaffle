@@ -10,6 +10,7 @@ import (
 	"log"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/hatstand/shinywaffle/protocol"
 	"github.com/hatstand/shinywaffle/scheduler"
@@ -54,7 +55,18 @@ type State struct {
 	Frost   float32 `json:"frost"`
 	// Target is the temperature of the active preset, for display.
 	Target float32 `json:"target"`
+	// Room is the room temperature Home Assistant last sent a room-fed
+	// zone. It is published for display but never restored, since it
+	// would be stale.
+	Room      *float32  `json:"room,omitempty"`
+	RoomUntil time.Time `json:"-"`
 }
+
+// RoomTempTimeout is how long a room temperature from Home Assistant is
+// used for. After that the radiators go back to their own sensors until
+// the next one arrives, so a dead sensor or automation can't leave them
+// regulating on an old reading.
+const RoomTempTimeout = time.Hour
 
 // Switch-mode temperatures, matching the original controller: on is
 // comfort at 30°C, off is frost at 10°C.
@@ -74,6 +86,7 @@ type Bridge struct {
 	cfg    MQTTConfig
 	client Client
 	sender Sender
+	now    func() time.Time
 
 	mu      sync.Mutex
 	zones   map[string]*zone
@@ -91,7 +104,7 @@ type zone struct {
 
 // New returns a bridge for zones.
 func New(cfg MQTTConfig, zones []Zone, client Client, sender Sender) *Bridge {
-	b := &Bridge{cfg: cfg, client: client, sender: sender, zones: map[string]*zone{}}
+	b := &Bridge{cfg: cfg, client: client, sender: sender, now: time.Now, zones: map[string]*zone{}}
 	for _, z := range zones {
 		zz := &zone{Zone: z, state: defaultState(z)}
 		b.zones[z.ID] = zz
@@ -134,6 +147,9 @@ func (b *Bridge) Start() error {
 			subs[b.topic(z, "preset", "set")] = func(p []byte) { b.command(z, func(s *State) error { return setPreset(s, string(p)) }) }
 			subs[b.topic(z, "temperature", "set")] = func(p []byte) { b.command(z, func(s *State) error { return b.setTemperature(z, s, string(p)) }) }
 		}
+		if z.Mode == ModeRoomFed {
+			subs[b.topic(z, "room_temperature", "set")] = func(p []byte) { b.roomTemperature(z, string(p)) }
+		}
 		for t, h := range subs {
 			h := h
 			if err := b.client.Subscribe(t, func(_ string, p []byte) { h(p) }); err != nil {
@@ -157,6 +173,8 @@ func (b *Bridge) restore(z *zone, payload []byte) {
 		log.Printf("zone %s: ignoring unreadable retained state: %v", z.Name, err)
 		return
 	}
+	// A retained room temperature is stale; keep any fresher one.
+	s.Room, s.RoomUntil = z.state.Room, z.state.RoomUntil
 	z.state = s
 	z.known = true
 	b.mu.Unlock()
@@ -176,6 +194,29 @@ func (b *Bridge) command(z *zone, change func(*State) error) {
 	z.known = true
 	b.mu.Unlock()
 	b.apply(z, s)
+}
+
+// roomTemperature takes a room temperature in °C for a room-fed zone. It is
+// sent straight away, unless the zone has no state yet, in which case it
+// waits to go with the first command.
+func (b *Bridge) roomTemperature(z *zone, p string) {
+	var t float32
+	if _, err := fmt.Sscanf(p, "%g", &t); err != nil {
+		log.Printf("zone %s: room temperature %q: %v", z.Name, p, err)
+		return
+	}
+	if t < -10 || t > 50 {
+		log.Printf("zone %s: ignoring room temperature %g", z.Name, t)
+		return
+	}
+	b.mu.Lock()
+	z.state.Room = &t
+	z.state.RoomUntil = b.now().Add(RoomTempTimeout)
+	s, known := z.state, z.known
+	b.mu.Unlock()
+	if known {
+		b.apply(z, s)
+	}
 }
 
 func (b *Bridge) resend(z *zone) {
@@ -205,6 +246,10 @@ func (b *Bridge) apply(z *zone, s State) {
 // command turns Home Assistant state into a radio command.
 func (z *zone) command(s State) protocol.Command {
 	cmd := protocol.Command{Comfort: s.Comfort, Eco: s.Eco, Frost: s.Frost}
+	if z.Mode == ModeRoomFed && s.Room != nil {
+		cmd.RoomTemp = s.Room
+		cmd.RoomTempUntil = s.RoomUntil
+	}
 	if z.Mode == ModeSwitch {
 		if s.Power == PowerOn {
 			cmd.Mode = protocol.Comfort

@@ -24,6 +24,23 @@ mqtt:
 #              controller did.
 #              setpoint: a climate entity with real setpoints and presets,
 #              and the radiator regulates on its own sensor.
+#              room-fed: setpoint, but the radiator regulates on a room
+#              temperature from Home Assistant (tempco only). The zone
+#              gets a "Room temperature input" number entity; feed it from
+#              a sensor with an automation, for example:
+#
+#                triggers:
+#                  - trigger: state
+#                    entity_id: sensor.bedroom_temperature
+#                  - trigger: time_pattern
+#                    minutes: "/15"
+#                actions:
+#                  - action: number.set_value
+#                    target: {entity_id: number.bedroom_radiators_room_temperature_input}
+#                    data: {value: "{{ states('sensor.bedroom_temperature') }}"}
+#
+#              A reading is used for an hour. With none, the radiators
+#              regulate on their own sensors.
 #   off:       frost (default) or off (real off, legacy only).
 #
 # Example tempco zone (not enabled):

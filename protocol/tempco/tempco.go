@@ -189,8 +189,9 @@ func (Protocol) Capabilities() protocol.Caps {
 // the range the manual gives for that mode.
 //
 // With a room temperature, the packet tells the radiator to regulate on it
-// (Sd Int). Without one, the radiator regulates on its own sensor (Sd EHt)
-// and the room temperature field carries the setpoint, which it ignores.
+// (Sd Int). Without one, or once it is past RoomTempUntil, the radiator
+// regulates on its own sensor (Sd EHt) and the room temperature field
+// carries the setpoint, which it ignores.
 func (p Protocol) Encode(addr []byte, c protocol.Command) ([]protocol.Frame, error) {
 	dest, err := p.ids(addr)
 	if err != nil {
@@ -217,16 +218,16 @@ func (p Protocol) Encode(addr []byte, c protocol.Command) ([]protocol.Frame, err
 		Room:     Fahrenheit10(t),
 		Flags:    FlagsPaired,
 	}
-	if c.RoomTemp != nil {
-		pkt.Room = Fahrenheit10(*c.RoomTemp)
-		pkt.Flags &^= FlagRadiatorSensor
-	}
-	short := pkt.Bytes()
 	now := time.Now
 	if p.Now != nil {
 		now = p.Now
 	}
 	clock := now()
+	if c.RoomTemp != nil && (c.RoomTempUntil.IsZero() || clock.Before(c.RoomTempUntil)) {
+		pkt.Room = Fahrenheit10(*c.RoomTemp)
+		pkt.Flags &^= FlagRadiatorSensor
+	}
+	short := pkt.Bytes()
 	pkt.Clock = &clock
 	return []protocol.Frame{
 		{Payload: short, After: Gap},
