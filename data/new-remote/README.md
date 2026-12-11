@@ -63,8 +63,10 @@ off  bytes              meaning
 10   00 01 04           ? fixed
 13   8a TT TT MM        setpoint: TT TT = °F × 10, big-endian; MM = mode
 17   4b RR RR           room temperature from the remote: °F × 10, big-endian
-20   3b 00 8e 0a 24 7f 45 00 00 e1 00 64 00 00   ? fixed in every capture
-     [5b 00 78]         only present with a manual override; 0x78 = 120 (minutes?)
+20   3b 00 8e 0a 24     ? fixed
+25   FF                 installer-setting flags (see below); 7f, then 5f after pairing
+26   45 00 00 e1 00 64 00 00   ? fixed in every capture
+     [5b 00 78]         only present with a manual override; 0x78 = 120 min (the 2 h "exemption")
      0e 00              ? fixed
      [4c 00 04 b3 HH MM SS]  long packet only: remote clock (see below)
      bb 81 00 00        ? fixed
@@ -74,6 +76,22 @@ off  bytes              meaning
 The single bytes before each value (`8a`, `4b`, `5b`, `4c`, `0e`, `3b`, `bb`)
 look like field tags, which would explain why the override packet just
 inserts an extra field. This is unconfirmed.
+
+### Settings flags (offset 25)
+
+A bitmask of installer settings, sent in every state packet:
+
+| Bit | Meaning | Evidence |
+|---|---|---|
+| `0x04` | set = `Sd EHt` (regulate on the radiator's sensor); clear = `Sd Int` (use the remote's reading in `4b RR RR`) | changed `5f` → `5b` when `Sd` was switched to `Int` (14:40:31) |
+| `0x20` | ? cleared by pairing | `7f` → `5f` straight after `rF INI` |
+| others | probably the other yes/no settings (`At`, `oP`, `Ch`, …) | untested |
+
+Because it's in every packet, a controller can presumably choose per packet
+which sensor the radiator regulates on. With `Sd Int` it can supply its own
+room temperature in `4b RR RR`. We haven't verified that the radiator
+actually regulates on that value. We're assuming it does, since that's what
+the manual describes for the remote's sensor.
 
 ### IDs
 
