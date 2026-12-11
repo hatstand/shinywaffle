@@ -10,6 +10,8 @@ Files:
 
 * `packets.txt`: every packet decoded from the captures, with what triggered it.
 * `decode_cu8.py`: decodes rtl_433 `.cu8` captures and checks both CRCs.
+* `fingerprint_cu8.py`: measures each burst's centre frequency and FSK
+  deviation from the raw IQ, to tell transmitters apart (needs numpy).
 
 ## Radio
 
@@ -24,7 +26,9 @@ Files:
 | RF CRC | CC1101 CRC: poly 0x8005, init 0xffff, over length + payload, big-endian |
 | Whitening | none |
 
-The FSK deviation hasn't been measured. Check it before transmitting.
+Measured FSK deviation: about **±15.5 kHz** (remote), ±16 kHz (radiator),
+using `fingerprint_cu8.py`. The CC1101 register settings for transmitting
+haven't been worked out yet.
 
 ## Traffic pattern
 
@@ -92,7 +96,16 @@ ms apart:
 +61 ms  d0e4b009 c6 d030532d 01 00 | 6b4c   radiator -> remote,   step 1
 ```
 
-(After the `|` is the inner CRC-16/MODBUS, as transmitted.) The format is the same as everywhere else: the same IDs,
+(After the `|` is the inner CRC-16/MODBUS, as transmitted.)
+
+The swapped-ID packets really are from the radiator, not the remote
+repeating itself. Measured from the IQ samples with `fingerprint_cu8.py`,
+the remote's packets (pairing steps and all normal state packets across
+the day) sit at a centre offset of −8.8 to −9.7 kHz. The two reply packets
+sit at −14.7 and −15.0 kHz. That's a ~6 ppm crystal difference, which is
+what you'd expect from a second device.
+
+The format is the same as everywhere else: the same IDs,
 `c6`, and the inner CRC. There's no key exchange, so pairing a new
 controller under its own ID looks feasible. We don't know whether the
 radiator accepts more than one remote, or whether pairing a new ID would
