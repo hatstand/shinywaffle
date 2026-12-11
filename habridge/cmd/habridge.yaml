@@ -11,14 +11,46 @@ mqtt:
 # Each zone becomes one Home Assistant device. Every radiator in a zone gets
 # the same command.
 #
-#   protocol:  legacy (default)
+#   protocol:  legacy (default), or tempco for the Tempco RF Deco Delta
+#              radiators. tempco is UNVERIFIED on hardware: the radio
+#              frequency and pairing still need checking with a real
+#              radiator. Tempco addresses are the radiators' 4-byte IDs,
+#              and the zone also needs remote: the 4-byte ID of the wall
+#              remote they are paired with, which shinywaffle sends as.
+#              Both IDs are in the remote's packets (see PR 33).
 #   mode:      switch (default): an on/off switch, for Home Assistant's
 #              Generic Thermostat or Better Thermostat to drive. On is
 #              comfort at 30°C and off is frost at 10°C, as the old
 #              controller did.
 #              setpoint: a climate entity with real setpoints and presets,
 #              and the radiator regulates on its own sensor.
+#              room-fed: setpoint, but the radiator regulates on a room
+#              temperature from Home Assistant (tempco only). The zone
+#              gets a "Room temperature input" number entity; feed it from
+#              a sensor with an automation, for example:
+#
+#                triggers:
+#                  - trigger: state
+#                    entity_id: sensor.bedroom_temperature
+#                  - trigger: time_pattern
+#                    minutes: "/15"
+#                actions:
+#                  - action: number.set_value
+#                    target: {entity_id: number.bedroom_radiators_room_temperature_input}
+#                    data: {value: "{{ states('sensor.bedroom_temperature') }}"}
+#
+#              A reading is used for an hour. With none, the radiators
+#              regulate on their own sensors.
 #   off:       frost (default) or off (real off, legacy only).
+#
+# The Study's radiator has been replaced by a Tempco one (radiator
+# d0e4b009, paired with remote d030532d). Once tempco is verified on
+# hardware, replace the Study zone below with:
+#
+#   - name: Study
+#     protocol: tempco
+#     remote: d030532d
+#     addresses: ["d0e4b009"]
 zones:
   - name: Study
     addresses: ["2e04"]

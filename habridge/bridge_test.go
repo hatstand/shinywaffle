@@ -11,6 +11,7 @@ import (
 
 	"github.com/hatstand/shinywaffle"
 	"github.com/hatstand/shinywaffle/protocol"
+	"github.com/hatstand/shinywaffle/protocol/tempco"
 	"github.com/hatstand/shinywaffle/radiotest"
 	"github.com/hatstand/shinywaffle/scheduler"
 )
@@ -80,10 +81,12 @@ func (c *fakeClient) take() []string {
 
 type fakeSender struct {
 	sets    []string
+	cmds    []protocol.Command
 	resends []string
 }
 
 func (s *fakeSender) Set(z scheduler.Zone, cmd protocol.Command) error {
+	s.cmds = append(s.cmds, cmd)
 	s.sets = append(s.sets, fmt.Sprintf("%s %x %v %g/%g/%g", z.Name, z.Addresses, cmd.Mode, cmd.Comfort, cmd.Eco, cmd.Frost))
 	return nil
 }
@@ -197,6 +200,12 @@ func TestConfigErrors(t *testing.T) {
 		{"bad hex", "mqtt: {broker: x}\nzones: [{name: A, addresses: ['zz']}]", "not hex"},
 		{"wrong length", "mqtt: {broker: x}\nzones: [{name: A, addresses: ['2e0401']}]", "2 bytes"},
 		{"bad mode", "mqtt: {broker: x}\nzones: [{name: A, addresses: ['2e04'], mode: auto}]", "mode must be"},
+		{"tempco without remote", "mqtt: {broker: x}\nzones: [{name: A, protocol: tempco, addresses: ['d0e4b009']}]", "need the paired remote"},
+		{"tempco bad remote", "mqtt: {broker: x}\nzones: [{name: A, protocol: tempco, remote: d030, addresses: ['d0e4b009']}]", "4-byte hex ID"},
+		{"tempco short address", "mqtt: {broker: x}\nzones: [{name: A, protocol: tempco, remote: d030532d, addresses: ['2e04']}]", "4 bytes"},
+		{"tempco real off", "mqtt: {broker: x}\nzones: [{name: A, protocol: tempco, remote: d030532d, addresses: ['d0e4b009'], off: 'off'}]", "no real off"},
+		{"legacy with remote", "mqtt: {broker: x}\nzones: [{name: A, remote: d030532d, addresses: ['2e04']}]", "only for tempco"},
+		{"legacy room-fed", "mqtt: {broker: x}\nzones: [{name: A, addresses: ['2e04'], mode: room-fed}]", "can't send a room temperature"},
 		{"duplicate", "mqtt: {broker: x}\nzones: [{name: A b, addresses: ['2e04']}, {name: a-B, addresses: ['2e05']}]", "same id"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -264,5 +273,143 @@ func TestGoldenSwitchOnMatchesController(t *testing.T) {
 	sort.Strings(topics)
 	if client.retained["shinywaffle/study/state"] == "" {
 		t.Errorf("no retained state for the study; retained topics: %v", topics)
+	}
+}
+
+func TestTempcoZone(t *testing.T) {
+	cfg, zones, err := ParseConfig([]byte(`
+mqtt: {broker: tcp://broker:1883}
+zones:
+  - name: Bedroom
+    protocol: tempco
+    remote: d030532d
+    addresses: ["d0e4b009"]
+    mode: setpoint
+`), func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, ok := zones[0].Protocol.(tempco.Protocol); !ok || p.Remote != [4]byte{0xd0, 0x30, 0x53, 0x2d} {
+		t.Fatalf("got protocol %#v", zones[0].Protocol)
+	}
+	client := newFakeClient()
+	sender := &fakeSender{}
+	b := New(cfg.MQTT, zones, client, sender)
+	if err := b.Start(); err != nil {
+		t.Fatal(err)
+	}
+	var discovery string
+	for _, p := range client.take() {
+		if strings.HasPrefix(p, "homeassistant/climate/") {
+			discovery = p
+		}
+	}
+	// No auto: the schedule would live on the remote.
+	if !strings.Contains(discovery, `"modes":["off","heat"]`) || !strings.Contains(discovery, `"model":"tempco radiator"`) {
+		t.Errorf("discovery: %s", discovery)
+	}
+	client.send(t, "shinywaffle/bedroom/mode/set", "heat")
+	client.send(t, "shinywaffle/bedroom/preset/set", "eco")
+	client.send(t, "shinywaffle/bedroom/mode/set", "off")
+	check(t, sender.sets,
+		"Bedroom [d0e4b009] comfort 20/17/10",
+		"Bedroom [d0e4b009] eco 20/17/10",
+		"Bedroom [d0e4b009] frost 20/17/10",
+	)
+}
+
+func TestRoomFedZone(t *testing.T) {
+	cfg, zones, err := ParseConfig([]byte(`
+mqtt: {broker: tcp://broker:1883}
+zones:
+  - name: Bedroom
+    protocol: tempco
+    remote: d030532d
+    addresses: ["d0e4b009"]
+    mode: room-fed
+`), func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := newFakeClient()
+	sender := &fakeSender{}
+	b := New(cfg.MQTT, zones, client, sender)
+	now := time.Date(2026, 12, 11, 18, 0, 0, 0, time.UTC)
+	b.now = func() time.Time { return now }
+	if err := b.Start(); err != nil {
+		t.Fatal(err)
+	}
+	var climate, number string
+	for _, p := range client.take() {
+		switch {
+		case strings.HasPrefix(p, "homeassistant/climate/"):
+			climate = p
+		case strings.HasPrefix(p, "homeassistant/number/"):
+			number = p
+		}
+	}
+	if !strings.Contains(climate, `"current_temperature_template":"{{ value_json.room }}"`) {
+		t.Errorf("climate discovery has no current temperature: %s", climate)
+	}
+	if !strings.HasPrefix(number, "homeassistant/number/shinywaffle/bedroom_room_temperature/config ") ||
+		!strings.Contains(number, `"command_topic":"shinywaffle/bedroom/room_temperature/set"`) {
+		t.Errorf("number discovery: %s", number)
+	}
+
+	// Before the zone has a state, a reading is kept but nothing is sent.
+	client.send(t, "shinywaffle/bedroom/room_temperature/set", "18.5")
+	if len(sender.sets) != 0 {
+		t.Fatalf("sent %v before the zone had a state", sender.sets)
+	}
+	// The retained state's stale reading doesn't replace the fresh one.
+	client.send(t, "shinywaffle/bedroom/state", `{"hvac":"heat","preset":"comfort","comfort":20,"eco":17,"frost":10,"target":20,"room":12}`)
+	now = now.Add(time.Minute)
+	client.send(t, "shinywaffle/bedroom/room_temperature/set", "18.7")
+	client.send(t, "shinywaffle/bedroom/room_temperature/set", "toast")
+	client.send(t, "shinywaffle/bedroom/room_temperature/set", "85")
+	check(t, sender.sets,
+		"Bedroom [d0e4b009] comfort 20/17/10",
+		"Bedroom [d0e4b009] comfort 20/17/10",
+	)
+	for i, want := range []struct {
+		room  float32
+		until time.Time
+	}{
+		{18.5, time.Date(2026, 12, 11, 19, 0, 0, 0, time.UTC)},
+		{18.7, time.Date(2026, 12, 11, 19, 1, 0, 0, time.UTC)},
+	} {
+		c := sender.cmds[i]
+		if c.RoomTemp == nil || *c.RoomTemp != want.room || !c.RoomTempUntil.Equal(want.until) {
+			t.Errorf("command %d: room %v until %v, want %g until %v", i, c.RoomTemp, c.RoomTempUntil, want.room, want.until)
+		}
+	}
+	got := client.take()
+	if want := `shinywaffle/bedroom/state retained=true {"hvac":"heat","preset":"comfort","comfort":20,"eco":17,"frost":10,"target":20,"room":18.7}`; got[len(got)-1] != want {
+		t.Errorf("last state:\n got %s\nwant %s", got[len(got)-1], want)
+	}
+}
+
+// A setpoint zone never sends a room temperature, even for a protocol that
+// could.
+func TestSetpointZoneSendsNoRoomTemperature(t *testing.T) {
+	cfg, zones, err := ParseConfig([]byte(`
+mqtt: {broker: tcp://broker:1883}
+zones: [{name: Bedroom, protocol: tempco, remote: d030532d, addresses: ["d0e4b009"], mode: setpoint}]
+`), func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := newFakeClient()
+	sender := &fakeSender{}
+	b := New(cfg.MQTT, zones, client, sender)
+	if err := b.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := client.handlers["shinywaffle/bedroom/room_temperature/set"]; ok {
+		t.Error("setpoint zone subscribed to room temperatures")
+	}
+	client.send(t, "shinywaffle/bedroom/mode/set", "heat")
+	if sender.cmds[0].RoomTemp != nil {
+		t.Error("setpoint zone sent a room temperature")
 	}
 }

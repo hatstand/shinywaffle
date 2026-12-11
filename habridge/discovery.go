@@ -73,12 +73,39 @@ func (b *Bridge) discover(z *zone) error {
 			"precision":                  0.5,
 			"temperature_unit":           "C",
 		}
+		if z.Mode == ModeRoomFed {
+			entity["current_temperature_topic"] = b.topic(z, "state")
+			entity["current_temperature_template"] = "{{ value_json.room }}"
+		}
 	}
 	for k, v := range common {
 		entity[k] = v
 	}
 	if err := b.publishJSON(b.discoveryTopic(component, z.ID), entity); err != nil {
 		return err
+	}
+	if z.Mode == ModeRoomFed {
+		// Home Assistant sets this from its own sensor with an automation.
+		room := map[string]interface{}{
+			"name":                "Room temperature input",
+			"unique_id":           "shinywaffle_" + z.ID + "_room_temperature",
+			"command_topic":       b.topic(z, "room_temperature", "set"),
+			"state_topic":         b.topic(z, "state"),
+			"value_template":      "{{ value_json.room }}",
+			"device_class":        "temperature",
+			"unit_of_measurement": "°C",
+			"min":                 -10,
+			"max":                 50,
+			"step":                0.1,
+			"mode":                "box",
+			"icon":                "mdi:home-thermometer",
+		}
+		for k, v := range common {
+			room[k] = v
+		}
+		if err := b.publishJSON(b.discoveryTopic("number", z.ID+"_room_temperature"), room); err != nil {
+			return err
+		}
 	}
 	button := map[string]interface{}{
 		"name":            "Resend",

@@ -52,6 +52,9 @@ type Command struct {
 	// RoomTemp is a room temperature in °C for protocols that carry one,
 	// or nil.
 	RoomTemp *float32
+	// RoomTempUntil is when RoomTemp goes stale. After it, protocols send
+	// the command as if RoomTemp were nil. Zero means it never does.
+	RoomTempUntil time.Time
 }
 
 // Frame is one radio packet.
