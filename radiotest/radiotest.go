@@ -23,8 +23,8 @@ import (
 	"time"
 
 	"github.com/hatstand/shinywaffle"
+	"github.com/hatstand/shinywaffle/hwio"
 	"github.com/jonboulle/clockwork"
-	"github.com/kidoman/embd"
 )
 
 var update = flag.Bool("update", false, "rewrite radiotest golden files with the current transcript")
@@ -72,13 +72,13 @@ func (r *Recorder) hardware() shinywaffle.Hardware {
 		InitGPIO:  func() error { r.log("gpio init"); return nil },
 		CloseSPI:  func() error { r.log("spi close"); return nil },
 		CloseGPIO: func() error { r.log("gpio close"); return nil },
-		NewSPIBus: func(mode, channel byte, speed, bpw, delay int) embd.SPIBus {
+		NewSPIBus: func(mode, channel byte, speed, bpw, delay int) (hwio.SPIBus, error) {
 			r.log("spi open mode=%d channel=%d speed=%dHz bits=%d delay=%d", mode, channel, speed, bpw, delay)
-			return &bus{r: r}
+			return &bus{r: r}, nil
 		},
-		NewPin: func(key interface{}) (embd.DigitalPin, error) {
-			r.log("pin %v open", key)
-			return &pin{r: r, key: key}, nil
+		NewPin: func(n int) (hwio.Pin, error) {
+			r.log("pin %d open", n)
+			return &pin{r: r, n: n}, nil
 		},
 		Clock: r.Clock(),
 	}
@@ -144,26 +144,6 @@ func (b *bus) TransferAndReceiveData(data []byte) error {
 	return nil
 }
 
-func (b *bus) TransferAndReceiveByte(d byte) (byte, error) {
-	b.r.log("spi byte %02x", d)
-	return 0, nil
-}
-
-func (b *bus) ReceiveData(n int) ([]byte, error) {
-	b.r.log("spi receive %d", n)
-	return make([]byte, n), nil
-}
-
-func (b *bus) ReceiveByte() (byte, error) {
-	b.r.log("spi receive byte")
-	return 0, nil
-}
-
-func (b *bus) Write(data []byte) (int, error) {
-	b.r.log("spi write %s", hexBytes(data))
-	return len(data), nil
-}
-
 func (b *bus) Close() error {
 	b.r.log("spi bus close")
 	return nil
@@ -173,45 +153,27 @@ func (b *bus) Close() error {
 // the CC1101 does on GDO2 when a packet has been sent; other watches never
 // fire.
 type pin struct {
-	r   *Recorder
-	key interface{}
+	r *Recorder
+	n int
 }
 
-func (p *pin) N() int { return 0 }
-
-func (p *pin) Write(v int) error { p.r.log("pin %v write %d", p.key, v); return nil }
-
-func (p *pin) Read() (int, error) { p.r.log("pin %v read", p.key); return 0, nil }
-
-func (p *pin) TimePulse(state int) (time.Duration, error) {
-	p.r.log("pin %v time pulse %d", p.key, state)
-	return 0, nil
-}
-
-func (p *pin) SetDirection(dir embd.Direction) error {
-	d := "in"
-	if dir == embd.Out {
-		d = "out"
-	}
-	p.r.log("pin %v direction %s", p.key, d)
+func (p *pin) In() error {
+	p.r.log("pin %d direction in", p.n)
 	return nil
 }
 
-func (p *pin) ActiveLow(b bool) error { p.r.log("pin %v active low %v", p.key, b); return nil }
-func (p *pin) PullUp() error          { p.r.log("pin %v pull up", p.key); return nil }
-func (p *pin) PullDown() error        { p.r.log("pin %v pull down", p.key); return nil }
-func (p *pin) Close() error           { p.r.log("pin %v close", p.key); return nil }
+func (p *pin) Close() error { p.r.log("pin %d close", p.n); return nil }
 
-func (p *pin) Watch(edge embd.Edge, handler func(embd.DigitalPin)) error {
-	p.r.log("pin %v watch %s", p.key, edge)
-	if edge == embd.EdgeFalling {
-		go handler(p)
+func (p *pin) Watch(edge hwio.Edge, handler func()) error {
+	p.r.log("pin %d watch %s", p.n, edge)
+	if edge == hwio.EdgeFalling {
+		go handler()
 	}
 	return nil
 }
 
 func (p *pin) StopWatching() error {
-	p.r.log("pin %v stop watching", p.key)
+	p.r.log("pin %d stop watching", p.n)
 	return nil
 }
 

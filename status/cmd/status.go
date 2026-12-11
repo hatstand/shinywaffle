@@ -22,10 +22,10 @@ import (
 	"github.com/srwiley/oksvg"
 	"github.com/srwiley/rasterx"
 
-	"periph.io/x/periph/conn/gpio/gpioreg"
-	"periph.io/x/periph/conn/spi/spireg"
-	"periph.io/x/periph/experimental/devices/inky"
-	"periph.io/x/periph/host"
+	"periph.io/x/conn/v3/gpio/gpioreg"
+	"periph.io/x/conn/v3/spi/spireg"
+	"periph.io/x/devices/v3/inky"
+	"periph.io/x/host/v3"
 )
 
 var path = flag.String("template", "template.png", "Path to template image")
