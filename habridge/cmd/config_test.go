@@ -8,7 +8,8 @@ import (
 )
 
 // The shipped configuration must parse, and must cover the radiators the
-// old controller drives (control/cmd/config.textproto).
+// old controller drives (control/cmd/config.textproto) that are still
+// installed. 2bdc, the old Kitchen radiator, was replaced by a Mill heater.
 func TestShippedConfig(t *testing.T) {
 	data, err := os.ReadFile("habridge.yaml")
 	if err != nil {
@@ -24,7 +25,7 @@ func TestShippedConfig(t *testing.T) {
 			got[string(a)] = true
 		}
 	}
-	for _, a := range []string{"\x2e\x04", "\x2b\xdb", "\x2b\xdc", "\x2b\x76", "\x2c\x2c"} {
+	for _, a := range []string{"\x2e\x04", "\x2b\xdb", "\x2b\x76", "\x2c\x2c"} {
 		if !got[a] {
 			t.Errorf("radiator %x missing", a)
 		}
