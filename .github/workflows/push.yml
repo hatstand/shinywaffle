@@ -19,8 +19,8 @@ jobs:
 
       - name: Fetch balena CLI
         run: |
-          wget -q https://github.com/balena-io/balena-cli/releases/download/v23.1.4/balena-cli-v23.1.4-linux-x64-standalone.tar.gz
-          tar -xf balena-cli-v23.1.4-linux-x64-standalone.tar.gz
+          wget -q https://github.com/balena-io/balena-cli/releases/download/v23.2.32/balena-cli-v23.2.32-linux-x64-standalone.tar.gz
+          tar -xf balena-cli-v23.2.32-linux-x64-standalone.tar.gz
           echo "$(pwd)/balena/bin" >> $GITHUB_PATH
 
       - name: Balena login
