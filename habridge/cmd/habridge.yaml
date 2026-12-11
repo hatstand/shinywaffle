@@ -1,0 +1,30 @@
+# Home Assistant bridge configuration.
+#
+# The broker can also come from the MQTT_BROKER, MQTT_USERNAME and
+# MQTT_PASSWORD environment variables (balena device variables), which take
+# precedence over this file.
+mqtt:
+  broker: tcp://homeassistant.local:1883
+  # discovery_prefix: homeassistant
+  # topic_prefix: shinywaffle
+
+# Each zone becomes one Home Assistant device. Every radiator in a zone gets
+# the same command.
+#
+#   protocol:  legacy (default)
+#   mode:      switch (default): an on/off switch, for Home Assistant's
+#              Generic Thermostat or Better Thermostat to drive. On is
+#              comfort at 30°C and off is frost at 10°C, as the old
+#              controller did.
+#              setpoint: a climate entity with real setpoints and presets,
+#              and the radiator regulates on its own sensor.
+#   off:       frost (default) or off (real off, legacy only).
+zones:
+  - name: Study
+    addresses: ["2e04"]
+  - name: Living Room
+    addresses: ["2bdb", "2bdc"]
+  - name: Bedroom
+    addresses: ["2b76"]
+  - name: Hall
+    addresses: ["2c2c"]
