@@ -12,9 +12,8 @@ mqtt:
 # the same command.
 #
 #   protocol:  legacy (default), or tempco for the Tempco RF Deco Delta
-#              radiators. tempco is UNVERIFIED on hardware: the radio
-#              frequency and pairing still need checking with a real
-#              radiator. Tempco addresses are the radiators' 4-byte IDs,
+#              radiators (verified on the Study's radiator: heat and
+#              off reach it). Tempco addresses are the radiators' 4-byte IDs,
 #              and the zone also needs remote: the 4-byte ID of the wall
 #              remote they are paired with, which shinywaffle sends as.
 #              Both IDs are in the remote's packets (see PR 33).
@@ -43,17 +42,16 @@ mqtt:
 #              regulate on their own sensors.
 #   off:       frost (default) or off (real off, legacy only).
 #
-# The Study's radiator has been replaced by a Tempco one (radiator
-# d0e4b009, paired with remote d030532d). Once tempco is verified on
-# hardware, replace the Study zone below with:
-#
-#   - name: Study
-#     protocol: tempco
-#     remote: d030532d
-#     addresses: ["d0e4b009"]
 zones:
+  # The Study's radiator was replaced by a Tempco one (radiator d0e4b009,
+  # paired with remote d030532d). Verified on the radiator: heat and off from
+  # Home Assistant both reach it. Home Assistant feeds it the Study's
+  # temperature.
   - name: Study
-    addresses: ["2e04"]
+    protocol: tempco
+    remote: d030532d
+    addresses: ["d0e4b009"]
+    mode: room-fed
   # 2bdc (the old Kitchen radiator) was replaced by a Mill heater, which Home
   # Assistant drives through its Mill integration. 2bdb is the one left.
   - name: Living Room
