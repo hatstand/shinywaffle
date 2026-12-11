@@ -3,6 +3,13 @@
 // text transcript, and compares transcripts with golden files. It lets
 // refactors prove that the radio is configured, and packets are sent,
 // byte-for-byte the same as before.
+//
+// After an intended change, rewrite the golden files with:
+//
+//	go test . ./control ./pair -update
+//
+// The -update flag only exists in packages that import radiotest, so
+// `go test ./... -update` fails in the others.
 package radiotest
 
 import (
