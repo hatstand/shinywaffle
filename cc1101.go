@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/hatstand/shinywaffle/config"
+	"github.com/jonboulle/clockwork"
 	"github.com/kidoman/embd"
 	_ "github.com/kidoman/embd/host/rpi"
 )
@@ -162,8 +163,8 @@ type CC1101 struct {
 }
 
 // Hardware is the boundary between this package and the Raspberry Pi: SPI,
-// GPIO and deliberate delays. Production uses embd and time.Sleep; tests swap
-// it with SetHardwareForTest to record every interaction with the radio.
+// GPIO and time. Production uses embd and the real clock; tests swap it with
+// SetHardwareForTest to record every interaction with the radio.
 type Hardware struct {
 	InitSPI   func() error
 	InitGPIO  func() error
@@ -171,7 +172,7 @@ type Hardware struct {
 	CloseGPIO func() error
 	NewSPIBus func(mode, channel byte, speed, bpw, delay int) embd.SPIBus
 	NewPin    func(key interface{}) (embd.DigitalPin, error)
-	Sleep     func(d time.Duration)
+	Clock     clockwork.Clock
 }
 
 var defaultHardware = Hardware{
@@ -181,7 +182,7 @@ var defaultHardware = Hardware{
 	CloseGPIO: embd.CloseGPIO,
 	NewSPIBus: embd.NewSPIBus,
 	NewPin:    embd.NewDigitalPin,
-	Sleep:     time.Sleep,
+	Clock:     clockwork.NewRealClock(),
 }
 
 var hw = defaultHardware
@@ -236,7 +237,7 @@ func OpenCC1101() (*CC1101, error) {
 		return nil, err
 	}
 	// Give the chip time to come back up after the reset.
-	hw.Sleep(time.Millisecond)
+	hw.Clock.Sleep(time.Millisecond)
 	if err := c.SelfTest(); err != nil {
 		c.Close()
 		return nil, err
@@ -433,7 +434,7 @@ func (cc1101 *CC1101) SetSyncWord(word uint16) error {
 func (c *CC1101) SetState(state byte) error {
 	_, err := c.Strobe(state)
 	// Worst case state change is ~1ms for IDLE -> RX with calibration.
-	hw.Sleep(1)
+	hw.Clock.Sleep(1)
 	return err
 }
 
@@ -510,7 +511,7 @@ func (c *CC1101) Send(packet []byte) error {
 	defer c.Strobe(SFTX)
 	defer c.Strobe(SIDLE)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := clockwork.WithTimeout(context.Background(), hw.Clock, 5*time.Second)
 	defer cancel()
 	doneCh := make(chan interface{})
 	if err := c.gdo2.Watch(embd.EdgeFalling, func(dp embd.DigitalPin) {

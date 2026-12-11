@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/hatstand/shinywaffle"
+	"github.com/jonboulle/clockwork"
 	"github.com/kidoman/embd"
 )
 
@@ -33,6 +34,7 @@ var update = flag.Bool("update", false, "rewrite radiotest golden files with the
 type Recorder struct {
 	mu     sync.Mutex
 	events []string
+	clock  *recordingClock
 }
 
 // Install replaces shinywaffle's hardware with a new Recorder for the rest of
@@ -78,7 +80,7 @@ func (r *Recorder) hardware() shinywaffle.Hardware {
 			r.log("pin %v open", key)
 			return &pin{r: r, key: key}, nil
 		},
-		Sleep: r.Sleep,
+		Clock: r.Clock(),
 	}
 }
 
@@ -221,8 +223,25 @@ func hexBytes(data []byte) string {
 	return strings.Join(parts, " ")
 }
 
-// Sleep records a deliberate delay without waiting. Use it to replace sleeps
-// outside the shinywaffle package, such as in commands.
-func (r *Recorder) Sleep(d time.Duration) {
-	r.log("sleep %v", d)
+// Clock returns a fake clock whose Sleep records the delay in the transcript
+// and advances fake time instead of waiting. Everything else is a
+// clockwork.FakeClock. Use it to replace clocks outside the shinywaffle
+// package, such as in commands.
+func (r *Recorder) Clock() clockwork.Clock {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.clock == nil {
+		r.clock = &recordingClock{FakeClock: clockwork.NewFakeClock(), r: r}
+	}
+	return r.clock
+}
+
+type recordingClock struct {
+	*clockwork.FakeClock
+	r *Recorder
+}
+
+func (c *recordingClock) Sleep(d time.Duration) {
+	c.r.log("sleep %v", d)
+	c.Advance(d)
 }

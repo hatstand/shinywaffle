@@ -7,12 +7,13 @@ import (
 	"time"
 
 	"github.com/hatstand/shinywaffle"
+	"github.com/jonboulle/clockwork"
 )
 
 var address = flag.String("address", "", "Address in hexadecimal to pair as")
 
-// sleep is replaced in tests so the pairing sequence can be recorded.
-var sleep = time.Sleep
+// clock is replaced in tests so the pairing sequence can be recorded.
+var clock = clockwork.NewRealClock()
 
 func main() {
 	flag.Parse()
@@ -47,6 +48,6 @@ func pair(addr []byte) {
 		cc1101.Send(packet)
 		cc1101.Send(packet)
 		cc1101.Send(packet)
-		sleep(1 * time.Second)
+		clock.Sleep(1 * time.Second)
 	}
 }

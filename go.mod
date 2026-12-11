@@ -14,6 +14,7 @@ require (
 	github.com/golang/mock v1.6.0
 	github.com/golang/protobuf v1.5.4
 	github.com/grpc-ecosystem/grpc-gateway v1.16.0
+	github.com/jonboulle/clockwork v0.5.0
 	github.com/jonstaryuk/gcloudzap v0.1.1
 	github.com/kidoman/embd v0.0.0-20170508013040-d3d8c0c5c68d
 	github.com/lestrrat/go-jwx v0.0.0-20180221005942-b7d4802280ae
