@@ -1,6 +1,6 @@
 # New remote protocol
 
-Notes on the newer wall remote, reverse engineered from RTL-SDR captures on
+Notes on the newer wall remote (Tempco "RF Deco Delta" radiator and remote), reverse engineered from RTL-SDR captures on
 2026-12-11. It uses the same CC1101-style framing as the original controllers
 (see `../protocol`) but a different bit rate and a much larger payload.
 Only one remote and one radiator were available, so some fields are still
@@ -37,8 +37,11 @@ The FSK deviation hasn't been measured. Check it before transmitting.
   how it copes with lost packets, since it gets no acknowledgement.
 * **The schedule lives on the remote.** "Back to schedule" sends the current
   scheduled setpoint with the auto flag set. No schedule table is ever sent.
-* The remote sends its own room temperature reading, so it acts as the
-  thermostat.
+* The remote sends its own room temperature reading. Per the manual, the
+  radiator regulates on **its own** sensor by default (installer setting
+  `Sd EHt`); the remote's sensor is only used if that's changed to `Sd Int`.
+  The radiator stores the last setpoint it received and keeps regulating if
+  the remote goes silent.
 
 ## Payload layout
 
@@ -85,7 +88,10 @@ Temperatures are **tenths of a degree Fahrenheit**, big-endian. To convert:
 | auto + manual override | `8a 02 9f 0c` | 671 | 67.1 | 19.5 |
 
 Mode byte: `00` day, `03` night, `02` frost, `08` auto, and `04` is OR'd in
-for a manual override in auto mode. These were the remote's configured
+for a manual override in auto mode. The manual calls these Comfort, Eco,
+Anti-frost and Auto, and the override a "timer exemption", which it says
+ends automatically after **2 hours**. That matches the `5b 00 78` (120)
+field. Vacation and Boost (10-120 min) modes haven't been captured yet. These were the remote's configured
 setpoints: day 19.0, night 17.0, frost 8.5. The remote has no "off" mode.
 
 Changing the temperature back to the scheduled value sends the same bytes as
@@ -111,13 +117,35 @@ init 0xffff, no final XOR) over every payload byte before them, stored
 little-endian. This matched all 35 distinct payloads captured. The CC1101 RF
 CRC comes after it as usual.
 
+## From the manual
+
+Source: the Tempco "RF Deco Delta" manual (English section).
+
+* Setpoint ranges: Comfort 5.5–30 °C, Eco 5.5–19 °C (always ≥0.5 °C below
+  Comfort), Anti-frost 5–10 °C. Factory reset returns to Comfort 19 °C.
+* Auto mode follows preset programs `d1`–`d9` or custom `U1`–`U4`, all on the
+  remote. An optional "E3 program controller" can take over the schedule and
+  syncs the remote's clock. That's another device speaking this protocol.
+* Pairing: hold button B on the radiator's thermostat for 5 s (LED flashes
+  orange), then on the remote hold OK for 10 s for the installer menu, press
+  `+` once to `rF INI`, and press OK. Capturing this would show which ID is
+  which, and whether a new "remote" (e.g. shinywaffle) can pair with its
+  own ID.
+* Installer settings, all candidates for the fixed bytes:
+  `bL` fan fitted (no), `tP` show ambient (no), `At` adaptive start (yes),
+  `oP` open window detection (yes), `t 30.0` max setpoint (20–30 °C),
+  `Sd` sensor (EHt = radiator), `t 0.0` offset (±3 °C), `tS` surface limit
+  (100/70/55 %), `AC` sensor calibration, `Ch` DST (yes), firmware `UE 0.1`.
+  `tS 100` may be the `64` (100) in the fixed block. Changing one setting at a
+  time and capturing would map them.
+* The manual doesn't mention the USB port.
+
 ## Unknowns
 
 * Which ID is the remote and which is the radiator.
 * The fixed block `3b 00 8e 0a 24 7f 45 00 00 e1 00 64 00 00`, and the
   `00 01 04`, `0e 00` and `bb 81 00 00` fields. They never changed, so they
   can probably be replayed as-is.
-* Whether the override really lasts 120 minutes.
 * FSK deviation, and the exact CC1101 register settings to transmit this.
 * The remote's mini-USB port didn't show up as a USB device when plugged
   into a PC. It may be charge-only or factory-only.
