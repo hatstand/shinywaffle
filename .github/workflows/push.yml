@@ -12,7 +12,9 @@ jobs:
       - name: Setup Go environment
         uses: actions/setup-go@v6
         with:
-          go-version: '1.25'
+          go-version: '1.27'
+          # The runner's cached Go can lag a patch release behind.
+          check-latest: true
 
       - name: Go test
         run: go test ./...
