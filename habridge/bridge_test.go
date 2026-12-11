@@ -1,0 +1,268 @@
+package habridge
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/hatstand/shinywaffle"
+	"github.com/hatstand/shinywaffle/protocol"
+	"github.com/hatstand/shinywaffle/radiotest"
+	"github.com/hatstand/shinywaffle/scheduler"
+)
+
+const testConfig = `
+mqtt:
+  broker: tcp://broker:1883
+zones:
+  - name: Study
+    addresses: ["2e04"]
+  - name: Living Room
+    protocol: legacy
+    addresses: ["2bdb", "2bdc"]
+    mode: setpoint
+  - name: Hall
+    addresses: ["2c2c"]
+    off: "off"
+`
+
+type fakeClient struct {
+	mu        sync.Mutex
+	published []string
+	retained  map[string]string
+	handlers  map[string]func(string, []byte)
+}
+
+func newFakeClient() *fakeClient {
+	return &fakeClient{retained: map[string]string{}, handlers: map[string]func(string, []byte){}}
+}
+
+func (c *fakeClient) Publish(topic string, retained bool, payload []byte) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.published = append(c.published, fmt.Sprintf("%s retained=%v %s", topic, retained, payload))
+	if retained {
+		c.retained[topic] = string(payload)
+	}
+	return nil
+}
+
+func (c *fakeClient) Subscribe(topic string, h func(string, []byte)) error {
+	c.mu.Lock()
+	c.handlers[topic] = h
+	c.mu.Unlock()
+	return nil
+}
+
+// send delivers a message as the broker would.
+func (c *fakeClient) send(t *testing.T, topic, payload string) {
+	t.Helper()
+	c.mu.Lock()
+	h := c.handlers[topic]
+	c.mu.Unlock()
+	if h == nil {
+		t.Fatalf("nothing subscribed to %s", topic)
+	}
+	h(topic, []byte(payload))
+}
+
+func (c *fakeClient) take() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := c.published
+	c.published = nil
+	return out
+}
+
+type fakeSender struct {
+	sets    []string
+	resends []string
+}
+
+func (s *fakeSender) Set(z scheduler.Zone, cmd protocol.Command) error {
+	s.sets = append(s.sets, fmt.Sprintf("%s %x %v %g/%g/%g", z.Name, z.Addresses, cmd.Mode, cmd.Comfort, cmd.Eco, cmd.Frost))
+	return nil
+}
+
+func (s *fakeSender) Resend(name string) error {
+	s.resends = append(s.resends, name)
+	return nil
+}
+
+func newBridge(t *testing.T) (*Bridge, *fakeClient, *fakeSender) {
+	t.Helper()
+	cfg, zones, err := ParseConfig([]byte(testConfig), func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := newFakeClient()
+	sender := &fakeSender{}
+	b := New(cfg.MQTT, zones, client, sender)
+	if err := b.Start(); err != nil {
+		t.Fatal(err)
+	}
+	return b, client, sender
+}
+
+func check(t *testing.T, got []string, want ...string) {
+	t.Helper()
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
+	}
+}
+
+// TestGoldenDiscovery records everything the bridge publishes on start-up:
+// Home Assistant discovery for each zone and the availability message.
+func TestGoldenDiscovery(t *testing.T) {
+	_, client, sender := newBridge(t)
+	var lines []string
+	for _, l := range client.take() {
+		lines = append(lines, l)
+	}
+	radiotest.Golden(t, "discovery", strings.Join(lines, "\n")+"\n")
+	if len(sender.sets) != 0 {
+		t.Errorf("start-up sent %v; nothing should be sent before Home Assistant or retained state says so", sender.sets)
+	}
+}
+
+func TestSwitchZone(t *testing.T) {
+	_, client, sender := newBridge(t)
+	client.take()
+	client.send(t, "shinywaffle/study/power/set", "ON")
+	client.send(t, "shinywaffle/study/power/set", "OFF")
+	client.send(t, "shinywaffle/hall/power/set", "OFF")
+	client.send(t, "shinywaffle/study/power/set", "toast")
+	check(t, sender.sets,
+		"Study [2e04] comfort 30/30/10",
+		"Study [2e04] frost 30/30/10",
+		"Hall [2c2c] off 30/30/10",
+	)
+	check(t, client.take(),
+		`shinywaffle/study/state retained=true {"power":"ON","comfort":30,"eco":30,"frost":10,"target":30}`,
+		`shinywaffle/study/state retained=true {"power":"OFF","comfort":30,"eco":30,"frost":10,"target":30}`,
+		`shinywaffle/hall/state retained=true {"power":"OFF","comfort":30,"eco":30,"frost":10,"target":30}`,
+	)
+}
+
+func TestSetpointZone(t *testing.T) {
+	_, client, sender := newBridge(t)
+	client.take()
+	client.send(t, "shinywaffle/living_room/mode/set", "heat")
+	client.send(t, "shinywaffle/living_room/temperature/set", "21.5")
+	client.send(t, "shinywaffle/living_room/preset/set", "eco")
+	client.send(t, "shinywaffle/living_room/temperature/set", "16")
+	client.send(t, "shinywaffle/living_room/preset/set", "away")
+	client.send(t, "shinywaffle/living_room/mode/set", "auto")
+	client.send(t, "shinywaffle/living_room/mode/set", "off")
+	client.send(t, "shinywaffle/living_room/temperature/set", "45")
+	check(t, sender.sets,
+		"Living Room [2bdb 2bdc] comfort 20/17/10",
+		"Living Room [2bdb 2bdc] comfort 21.5/17/10",
+		"Living Room [2bdb 2bdc] eco 21.5/17/10",
+		"Living Room [2bdb 2bdc] eco 21.5/16/10",
+		"Living Room [2bdb 2bdc] frost 21.5/16/10",
+		"Living Room [2bdb 2bdc] auto 21.5/16/10",
+		"Living Room [2bdb 2bdc] frost 21.5/16/10",
+	)
+	got := client.take()
+	if want := `shinywaffle/living_room/state retained=true {"hvac":"heat","preset":"eco","comfort":21.5,"eco":16,"frost":10,"target":16}`; got[3] != want {
+		t.Errorf("state after setting eco temperature:\n got %s\nwant %s", got[3], want)
+	}
+}
+
+func TestRestoreRetainedStateOnce(t *testing.T) {
+	_, client, sender := newBridge(t)
+	client.send(t, "shinywaffle/study/state", `{"power":"ON","comfort":30,"eco":30,"frost":10,"target":30}`)
+	// The bridge's own later state messages must not be re-applied.
+	client.send(t, "shinywaffle/study/state", `{"power":"OFF","comfort":30,"eco":30,"frost":10,"target":30}`)
+	client.send(t, "shinywaffle/hall/state", `not json`)
+	check(t, sender.sets, "Study [2e04] comfort 30/30/10")
+}
+
+func TestResendButton(t *testing.T) {
+	_, client, sender := newBridge(t)
+	client.send(t, "shinywaffle/study/resend", "PRESS")
+	check(t, sender.resends, "Study")
+}
+
+func TestConfigErrors(t *testing.T) {
+	for _, tc := range []struct{ name, yaml, want string }{
+		{"no broker", "zones: [{name: A, addresses: ['2e04']}]", "no MQTT broker"},
+		{"no zones", "mqtt: {broker: tcp://b:1883}", "no zones"},
+		{"bad protocol", "mqtt: {broker: x}\nzones: [{name: A, protocol: nope, addresses: ['2e04']}]", "unknown protocol"},
+		{"bad hex", "mqtt: {broker: x}\nzones: [{name: A, addresses: ['zz']}]", "not hex"},
+		{"wrong length", "mqtt: {broker: x}\nzones: [{name: A, addresses: ['2e0401']}]", "2 bytes"},
+		{"bad mode", "mqtt: {broker: x}\nzones: [{name: A, addresses: ['2e04'], mode: auto}]", "mode must be"},
+		{"duplicate", "mqtt: {broker: x}\nzones: [{name: A b, addresses: ['2e04']}, {name: a-B, addresses: ['2e05']}]", "same id"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, err := ParseConfig([]byte(tc.yaml), func(string) string { return "" })
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("got %v, want an error containing %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestConfigEnvironmentOverrides(t *testing.T) {
+	env := map[string]string{"MQTT_BROKER": "tcp://ha:1883", "MQTT_PASSWORD": "secret"}
+	cfg, _, err := ParseConfig([]byte("zones: [{name: A, addresses: ['2e04']}]"), func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.MQTT.Broker != "tcp://ha:1883" || cfg.MQTT.Password != "secret" || cfg.MQTT.TopicPrefix != "shinywaffle" {
+		t.Errorf("got %+v", cfg.MQTT)
+	}
+}
+
+// TestGoldenSwitchOnMatchesController drives the whole chain, from a Home
+// Assistant command through the scheduler to the CC1101 driver, and records
+// it. The Study "ON" sends the same bytes as the original controller's
+// TurnOn (control/testdata/radio_controller.golden).
+func TestGoldenSwitchOnMatchesController(t *testing.T) {
+	rec := radiotest.Install(t)
+	c, err := shinywaffle.OpenCC1101()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sched := scheduler.New(c, rec.Clock(), shinywaffle.BaseRegisters())
+	sent := make(chan string, 10)
+	sched.OnSent(func(z string, _ protocol.Command) { sent <- z })
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { sched.Run(ctx); close(done) }()
+	defer func() { cancel(); <-done }()
+
+	cfg, zones, err := ParseConfig([]byte(testConfig), func(string) string { return "" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := newFakeClient()
+	if err := New(cfg.MQTT, zones, client, sched).Start(); err != nil {
+		t.Fatal(err)
+	}
+	for _, cmd := range []string{"ON", "OFF"} {
+		rec.Mark("Home Assistant: Study " + cmd)
+		client.send(t, "shinywaffle/study/power/set", cmd)
+		select {
+		case <-sent:
+		case <-time.After(5 * time.Second):
+			t.Fatal("never sent")
+		}
+	}
+	radiotest.Golden(t, "switch_on_off", rec.Transcript())
+
+	// The retained state topics are what Home Assistant will show.
+	var topics []string
+	for k := range client.retained {
+		topics = append(topics, k)
+	}
+	sort.Strings(topics)
+	if client.retained["shinywaffle/study/state"] == "" {
+		t.Errorf("no retained state for the study; retained topics: %v", topics)
+	}
+}

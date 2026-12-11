@@ -10,6 +10,7 @@ require (
 	github.com/coreos/go-systemd v0.0.0-20181012123002-c6f51f82210d
 	github.com/dchest/uniuri v0.0.0-20160212164326-8902c56451e9
 	github.com/disintegration/gift v1.2.0
+	github.com/eclipse/paho.mqtt.golang v1.5.1
 	github.com/felixge/pidctrl v0.0.0-20160307080219-7b13bcae7243
 	github.com/golang/mock v1.6.0
 	github.com/golang/protobuf v1.5.4
@@ -37,6 +38,7 @@ require (
 	google.golang.org/api v0.216.0
 	google.golang.org/genproto/googleapis/api v0.0.0-20250106144421-5f5ef82da422
 	google.golang.org/grpc v1.69.2
+	gopkg.in/yaml.v3 v3.0.1
 	periph.io/x/periph v3.6.4+incompatible
 )
 
@@ -65,6 +67,7 @@ require (
 	github.com/googleapis/enterprise-certificate-proxy v0.3.4 // indirect
 	github.com/googleapis/gax-go/v2 v2.14.1 // indirect
 	github.com/gopherjs/gopherjs v0.0.0-20181017120253-0766667cb4d1 // indirect
+	github.com/gorilla/websocket v1.5.3 // indirect
 	github.com/jtolds/gls v4.20.0+incompatible // indirect
 	github.com/klauspost/compress v1.17.11 // indirect
 	github.com/lestrrat/go-pdebug v0.0.0-20180220043741-569c97477ae8 // indirect

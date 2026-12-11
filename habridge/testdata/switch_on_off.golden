@@ -1,0 +1,96 @@
+spi init
+gpio init
+pin 25 open
+pin 25 direction in
+pin 24 open
+pin 24 direction in
+spi open mode=0 channel=0 speed=50000Hz bits=8 delay=0
+spi 30 00  # strobe SRES
+sleep 1ms
+spi f1 00  # read status VERSION
+spi f0 00  # read status PARTNUM
+spi 0b 06  # write FSCTRL1 = 0x06
+spi 0c 00  # write FSCTRL0 = 0x00
+spi 0d 21  # write FREQ2 = 0x21
+spi 0e 65  # write FREQ1 = 0x65
+spi 0f 44  # write FREQ0 = 0x44
+spi 10 f5  # write MDMCFG4 = 0xf5
+spi 11 83  # write MDMCFG3 = 0x83
+spi 12 03  # write MDMCFG2 = 0x03
+spi 13 22  # write MDMCFG1 = 0x22
+spi 14 f8  # write MDMCFG0 = 0xf8
+spi 0a 00  # write CHANNR = 0x00
+spi 15 34  # write DEVIATN = 0x34
+spi 21 56  # write FREND1 = 0x56
+spi 22 10  # write FREND0 = 0x10
+spi 18 18  # write MCSM0 = 0x18
+spi 19 16  # write FOCCFG = 0x16
+spi 1a 6c  # write BSCFG = 0x6c
+spi 1b 03  # write AGCCTRL2 = 0x03
+spi 1c 40  # write AGCCTRL1 = 0x40
+spi 1d 91  # write AGCCTRL0 = 0x91
+spi 23 e9  # write FSCAL3 = 0xe9
+spi 24 2a  # write FSCAL2 = 0x2a
+spi 25 00  # write FSCAL1 = 0x00
+spi 26 1f  # write FSCAL0 = 0x1f
+spi 29 59  # write FSTEST = 0x59
+spi 2c 81  # write TEST2 = 0x81
+spi 2d 35  # write TEST1 = 0x35
+spi 2e 09  # write TEST0 = 0x09
+spi 00 06  # write IOCFG2 = 0x06
+spi 01 2e  # write IOCFG1 = 0x2e
+spi 02 07  # write IOCFG0 = 0x07
+spi 07 04  # write PKTCTRL1 = 0x04
+spi 08 05  # write PKTCTRL0 = 0x05
+spi 09 00  # write ADDR = 0x00
+spi 06 3d  # write PKTLEN = 0x3d
+--- Home Assistant: Study ON
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 16 0a 2e 04 05 3c 3c 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 16 0a 2e 04 05 3c 3c 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 16 0a 2e 04 05 3c 3c 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+--- Home Assistant: Study OFF
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 16 0a 2e 04 09 3c 3c 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 16 0a 2e 04 09 3c 3c 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 16 0a 2e 04 09 3c 3c 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
