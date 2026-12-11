@@ -44,16 +44,16 @@ spi 08 05  # write PKTCTRL0 = 0x05
 spi 09 00  # write ADDR = 0x00
 spi 06 3d  # write PKTLEN = 0x3d
 spi 36 00  # strobe SIDLE
-sleep 1ns
+sleep 1ms
 spi 34 00  # strobe SRX
-sleep 1ns
+sleep 1ms
 pin 25 watch rising
 spi 04 d3  # write SYNC1 = 0xd3
 spi 05 91  # write SYNC0 = 0x91
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -61,7 +61,7 @@ spi 3b 00  # strobe SFTX
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -69,32 +69,7 @@ spi 3b 00  # strobe SFTX
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
-pin 24 watch falling
-pin 24 stop watching
-spi 36 00  # strobe SIDLE
-spi 3b 00  # strobe SFTX
-sleep 1s
-spi 3f 09  # write TXFIFO byte
-spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
-spi 35 00  # strobe STX
-sleep 1ns
-pin 24 watch falling
-pin 24 stop watching
-spi 36 00  # strobe SIDLE
-spi 3b 00  # strobe SFTX
-spi 3f 09  # write TXFIFO byte
-spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
-spi 35 00  # strobe STX
-sleep 1ns
-pin 24 watch falling
-pin 24 stop watching
-spi 36 00  # strobe SIDLE
-spi 3b 00  # strobe SFTX
-spi 3f 09  # write TXFIFO byte
-spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
-spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -103,7 +78,7 @@ sleep 1s
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -111,7 +86,7 @@ spi 3b 00  # strobe SFTX
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -119,32 +94,7 @@ spi 3b 00  # strobe SFTX
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
-pin 24 watch falling
-pin 24 stop watching
-spi 36 00  # strobe SIDLE
-spi 3b 00  # strobe SFTX
-sleep 1s
-spi 3f 09  # write TXFIFO byte
-spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
-spi 35 00  # strobe STX
-sleep 1ns
-pin 24 watch falling
-pin 24 stop watching
-spi 36 00  # strobe SIDLE
-spi 3b 00  # strobe SFTX
-spi 3f 09  # write TXFIFO byte
-spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
-spi 35 00  # strobe STX
-sleep 1ns
-pin 24 watch falling
-pin 24 stop watching
-spi 36 00  # strobe SIDLE
-spi 3b 00  # strobe SFTX
-spi 3f 09  # write TXFIFO byte
-spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
-spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -153,7 +103,7 @@ sleep 1s
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -161,7 +111,7 @@ spi 3b 00  # strobe SFTX
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -169,32 +119,7 @@ spi 3b 00  # strobe SFTX
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
-pin 24 watch falling
-pin 24 stop watching
-spi 36 00  # strobe SIDLE
-spi 3b 00  # strobe SFTX
-sleep 1s
-spi 3f 09  # write TXFIFO byte
-spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
-spi 35 00  # strobe STX
-sleep 1ns
-pin 24 watch falling
-pin 24 stop watching
-spi 36 00  # strobe SIDLE
-spi 3b 00  # strobe SFTX
-spi 3f 09  # write TXFIFO byte
-spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
-spi 35 00  # strobe STX
-sleep 1ns
-pin 24 watch falling
-pin 24 stop watching
-spi 36 00  # strobe SIDLE
-spi 3b 00  # strobe SFTX
-spi 3f 09  # write TXFIFO byte
-spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
-spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -203,7 +128,7 @@ sleep 1s
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -211,7 +136,7 @@ spi 3b 00  # strobe SFTX
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -219,32 +144,7 @@ spi 3b 00  # strobe SFTX
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
-pin 24 watch falling
-pin 24 stop watching
-spi 36 00  # strobe SIDLE
-spi 3b 00  # strobe SFTX
-sleep 1s
-spi 3f 09  # write TXFIFO byte
-spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
-spi 35 00  # strobe STX
-sleep 1ns
-pin 24 watch falling
-pin 24 stop watching
-spi 36 00  # strobe SIDLE
-spi 3b 00  # strobe SFTX
-spi 3f 09  # write TXFIFO byte
-spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
-spi 35 00  # strobe STX
-sleep 1ns
-pin 24 watch falling
-pin 24 stop watching
-spi 36 00  # strobe SIDLE
-spi 3b 00  # strobe SFTX
-spi 3f 09  # write TXFIFO byte
-spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
-spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -253,7 +153,7 @@ sleep 1s
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -261,7 +161,7 @@ spi 3b 00  # strobe SFTX
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -269,7 +169,7 @@ spi 3b 00  # strobe SFTX
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -278,7 +178,7 @@ sleep 1s
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -286,7 +186,7 @@ spi 3b 00  # strobe SFTX
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE
@@ -294,7 +194,107 @@ spi 3b 00  # strobe SFTX
 spi 3f 09  # write TXFIFO byte
 spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
 spi 35 00  # strobe STX
-sleep 1ns
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+sleep 1s
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+sleep 1s
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+sleep 1s
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+sleep 1s
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
+pin 24 watch falling
+pin 24 stop watching
+spi 36 00  # strobe SIDLE
+spi 3b 00  # strobe SFTX
+spi 3f 09  # write TXFIFO byte
+spi 7f 57 96 0a 2c 2c 60 28 1e 14  # write TXFIFO burst, 9 bytes
+spi 35 00  # strobe STX
+sleep 1ms
 pin 24 watch falling
 pin 24 stop watching
 spi 36 00  # strobe SIDLE

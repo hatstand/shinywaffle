@@ -44,7 +44,7 @@ spi 08 05  # write PKTCTRL0 = 0x05
 spi 09 00  # write ADDR = 0x00
 spi 06 3d  # write PKTLEN = 0x3d
 spi 36 00  # strobe SIDLE
-sleep 1ns
+sleep 1ms
 spi 34 00  # strobe SRX
-sleep 1ns
+sleep 1ms
 pin 25 watch rising
