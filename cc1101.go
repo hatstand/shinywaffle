@@ -434,7 +434,8 @@ func (cc1101 *CC1101) SetSyncWord(word uint16) error {
 func (c *CC1101) SetState(state byte) error {
 	_, err := c.Strobe(state)
 	// Worst case state change is ~1ms for IDLE -> RX with calibration.
-	hw.Clock.Sleep(1)
+	// This was time.Sleep(1), which is 1ns, not 1ms.
+	hw.Clock.Sleep(time.Millisecond)
 	return err
 }
 
