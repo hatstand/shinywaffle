@@ -10,6 +10,13 @@ services:
     expose:
       - "80"
       - "2112"
+  habridge:
+    build:
+      context: .
+      dockerfile: ./habridge/Dockerfile
+    restart: always
+    privileged: true
+    network_mode: host
   agent:
     build:
       context: .
