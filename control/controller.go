@@ -2,6 +2,7 @@ package control
 
 import (
 	"github.com/hatstand/shinywaffle"
+	"github.com/hatstand/shinywaffle/radio"
 )
 
 const (
@@ -17,13 +18,18 @@ func convertTemp(temp float32) byte {
 }
 
 type RadioController struct {
-	radio shinywaffle.CC1101
+	radio radio.Transmitter
 }
 
+// NewRadioController opens the CC1101 and controls radiators through it.
 func NewRadioController() *RadioController {
-	return &RadioController{
-		radio: shinywaffle.NewCC1101(nil),
-	}
+	c := shinywaffle.NewCC1101(nil)
+	return NewRadioControllerWith(&c)
+}
+
+// NewRadioControllerWith controls radiators through any transmitter.
+func NewRadioControllerWith(t radio.Transmitter) *RadioController {
+	return &RadioController{radio: t}
 }
 
 func (c *RadioController) TurnOn(addr []byte) {

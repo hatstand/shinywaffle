@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/hatstand/shinywaffle/config"
+	"github.com/hatstand/shinywaffle/radio"
 	"github.com/jonboulle/clockwork"
 	"github.com/kidoman/embd"
 	_ "github.com/kidoman/embd/host/rpi"
@@ -422,6 +423,18 @@ func (cc1101 *CC1101) SelfTest() error {
 	}
 	return nil
 }
+
+// Configure writes each register in order. It implements radio.Transmitter.
+func (c *CC1101) Configure(regs []radio.Reg) error {
+	for _, r := range regs {
+		if err := c.WriteSingleByte(r.Addr, r.Val); err != nil {
+			return fmt.Errorf("writing register 0x%02x: %w", r.Addr, err)
+		}
+	}
+	return nil
+}
+
+var _ radio.Transmitter = (*CC1101)(nil)
 
 func (cc1101 *CC1101) SetSyncWord(word uint16) error {
 	err := cc1101.WriteSingleByte(SYNC1, byte(word>>8))

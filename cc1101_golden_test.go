@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/hatstand/shinywaffle"
+	"github.com/hatstand/shinywaffle/radio"
 	"github.com/hatstand/shinywaffle/radiotest"
 )
 
@@ -43,4 +44,14 @@ func TestGoldenSend(t *testing.T) {
 		t.Fatal(err)
 	}
 	radiotest.Golden(t, "send", rec.Transcript())
+}
+
+func TestGoldenConfigure(t *testing.T) {
+	rec := radiotest.Install(t)
+	c := shinywaffle.NewCC1101(nil)
+	rec.Mark("configure")
+	if err := c.Configure([]radio.Reg{{Addr: shinywaffle.MDMCFG4, Val: 0x85}, {Addr: shinywaffle.DEVIATN, Val: 0x40}}); err != nil {
+		t.Fatal(err)
+	}
+	radiotest.Golden(t, "configure", rec.Transcript())
 }
