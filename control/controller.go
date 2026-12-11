@@ -1,21 +1,20 @@
 package control
 
 import (
+	"log"
+
 	"github.com/hatstand/shinywaffle"
+	"github.com/hatstand/shinywaffle/protocol"
+	"github.com/hatstand/shinywaffle/protocol/legacy"
 	"github.com/hatstand/shinywaffle/radio"
 )
 
-const (
-	Day     = 0x05
-	Night   = 0x03
-	Defrost = 0x09
-	Off     = 0x60
-	Auto    = 0x11
+var (
+	// onCommand forces a radiator on: comfort mode at 30°C.
+	onCommand = protocol.Command{Mode: protocol.Comfort, Comfort: 30, Eco: 30, Frost: 10}
+	// offCommand effectively turns a radiator off: frost mode at 10°C.
+	offCommand = protocol.Command{Mode: protocol.Frost, Comfort: 30, Eco: 30, Frost: 10}
 )
-
-func convertTemp(temp float32) byte {
-	return byte(int(temp*10) * 2 / 10)
-}
 
 type RadioController struct {
 	radio radio.Transmitter
@@ -33,33 +32,33 @@ func NewRadioControllerWith(t radio.Transmitter) *RadioController {
 }
 
 func (c *RadioController) TurnOn(addr []byte) {
-	packet := []byte{0x57, 0x16, 0x0a}
-	packet = append(packet, addr[0])
-	packet = append(packet, addr[1])
-	packet = append(packet, Day)
-	packet = append(packet, convertTemp(30))
-	packet = append(packet, convertTemp(30))
-	packet = append(packet, convertTemp(10))
-	c.radio.Send(packet)
-	c.radio.Send(packet)
-	c.radio.Send(packet)
+	c.send(addr, onCommand)
 }
 
-// OffPacket is the packet TurnOff sends: defrost mode at 10C.
+// OffPacket is the packet TurnOff sends: frost mode at 10C.
 func OffPacket(addr []byte) []byte {
-	packet := []byte{0x57, 0x16, 0x0a}
-	packet = append(packet, addr[0])
-	packet = append(packet, addr[1])
-	packet = append(packet, Defrost)
-	packet = append(packet, convertTemp(30))
-	packet = append(packet, convertTemp(30))
-	packet = append(packet, convertTemp(10))
-	return packet
+	frames, err := legacy.Protocol{}.Encode(addr, offCommand)
+	if err != nil {
+		log.Printf("encoding off packet for %x: %v", addr, err)
+		return nil
+	}
+	return frames[0].Payload
 }
 
 func (c *RadioController) TurnOff(addr []byte) {
-	packet := OffPacket(addr)
-	c.radio.Send(packet)
-	c.radio.Send(packet)
-	c.radio.Send(packet)
+	c.send(addr, offCommand)
+}
+
+func (c *RadioController) send(addr []byte, cmd protocol.Command) {
+	p := legacy.Protocol{}
+	frames, err := p.Encode(addr, cmd)
+	if err != nil {
+		log.Printf("encoding command for %x: %v", addr, err)
+		return
+	}
+	for i := 0; i < p.Capabilities().Repeats; i++ {
+		for _, f := range frames {
+			c.radio.Send(f.Payload)
+		}
+	}
 }

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/hatstand/shinywaffle"
+	"github.com/hatstand/shinywaffle/protocol/legacy"
 	"github.com/jonboulle/clockwork"
 )
 
@@ -32,16 +33,11 @@ func pair(addr []byte) {
 	defer close(packetCh)
 	cc1101.SetSyncWord(0xd391)
 
-	// Pairing packet
-	packet := []byte{0x57, 0x96, 0x0a}
-	// Set the address we want the radiator to have.
-	packet = append(packet, addr[0])
-	packet = append(packet, addr[1])
-	// Set some sensible defaults for initial radiator settings.
-	packet = append(packet, 0x60) // Off
-	packet = append(packet, 40)   // 20C Day time
-	packet = append(packet, 30)   // 15C Night time
-	packet = append(packet, 20)   // 10C Defrost
+	frames, err := legacy.Protocol{}.PairingFrames(addr)
+	if err != nil {
+		log.Fatal(err)
+	}
+	packet := frames[0].Payload
 
 	log.Printf("Pairing as: %x\n", addr)
 	for i := 0; i < 10; i++ {
