@@ -39,7 +39,8 @@ func (c *RadioController) TurnOn(addr []byte) {
 	c.radio.Send(packet)
 }
 
-func (c *RadioController) TurnOff(addr []byte) {
+// OffPacket is the packet TurnOff sends: defrost mode at 10C.
+func OffPacket(addr []byte) []byte {
 	packet := []byte{0x57, 0x16, 0x0a}
 	packet = append(packet, addr[0])
 	packet = append(packet, addr[1])
@@ -47,6 +48,11 @@ func (c *RadioController) TurnOff(addr []byte) {
 	packet = append(packet, convertTemp(30))
 	packet = append(packet, convertTemp(30))
 	packet = append(packet, convertTemp(10))
+	return packet
+}
+
+func (c *RadioController) TurnOff(addr []byte) {
+	packet := OffPacket(addr)
 	c.radio.Send(packet)
 	c.radio.Send(packet)
 	c.radio.Send(packet)

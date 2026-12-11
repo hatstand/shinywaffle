@@ -116,6 +116,30 @@ const (
 	TEST0   = 0x2e
 )
 
+// Status registers. These are read with the burst bit set, which these
+// constants already include: reading 0x30-0x3d without it issues a command
+// strobe instead.
+const (
+	RSSI_STATUS      = 0xf4
+	MARCSTATE_STATUS = 0xf5
+	PKTSTATUS_STATUS = 0xf8
+	RXBYTES_STATUS   = 0xfb
+)
+
+// MARCSTATE values (low 5 bits of MARCSTATE_STATUS).
+const (
+	MARCSTATE_IDLE            = 0x01
+	MARCSTATE_RX              = 0x0d
+	MARCSTATE_RX_END          = 0x0e
+	MARCSTATE_RX_RST          = 0x0f
+	MARCSTATE_RXFIFO_OVERFLOW = 0x11
+)
+
+// ConvertRSSI converts a raw RSSI register or status byte to dBm.
+func ConvertRSSI(raw byte) int {
+	return convertRSSI(int(raw))
+}
+
 // Copied from TI datasheet.
 func convertRSSI(rssi int) int {
 	if rssi >= 128 {
@@ -137,36 +161,67 @@ type CC1101 struct {
 	lock sync.Mutex
 }
 
-func NewCC1101(packetCh chan<- []byte) CC1101 {
-	err := embd.InitSPI()
-	if err != nil {
-		panic(err)
+// openHardware initialises SPI and the GDO pins without touching the radio.
+func openHardware() (*CC1101, error) {
+	if err := embd.InitSPI(); err != nil {
+		return nil, err
 	}
-
-	err = embd.InitGPIO()
-	if err != nil {
-		panic(err)
+	if err := embd.InitGPIO(); err != nil {
+		return nil, err
 	}
 
 	gdo0, err := embd.NewDigitalPin(*gdo0pin)
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
 	gdo0.SetDirection(embd.In)
 
 	gdo2, err := embd.NewDigitalPin(*gdo2pin)
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
 	gdo2.SetDirection(embd.In)
 
 	bus := embd.NewSPIBus(embd.SPIMode0, 0, 50000, 8, 0)
 
-	cc1101 := CC1101{
+	return &CC1101{
 		bus:  bus,
 		gdo0: gdo0,
 		gdo2: gdo2,
+	}, nil
+}
+
+// OpenCC1101 resets and configures the radio with the default settings but,
+// unlike NewCC1101, does not start receiving and returns errors instead of
+// panicking.
+func OpenCC1101() (*CC1101, error) {
+	c, err := openHardware()
+	if err != nil {
+		return nil, err
 	}
+	if err := c.Reset(); err != nil {
+		c.Close()
+		return nil, err
+	}
+	// Give the chip time to come back up after the reset.
+	time.Sleep(time.Millisecond)
+	if err := c.SelfTest(); err != nil {
+		c.Close()
+		return nil, err
+	}
+	if err := c.Init(); err != nil {
+		c.Close()
+		return nil, err
+	}
+	return c, nil
+}
+
+func NewCC1101(packetCh chan<- []byte) CC1101 {
+	c, err := openHardware()
+	if err != nil {
+		panic(err)
+	}
+	cc1101 := CC1101{bus: c.bus, gdo0: c.gdo0, gdo2: c.gdo2}
 	cc1101.Reset()
 	cc1101.SelfTest()
 	cc1101.Init()
@@ -176,7 +231,7 @@ func NewCC1101(packetCh chan<- []byte) CC1101 {
 		cc1101.SetRx()
 
 		log.Print("Waiting for packets...")
-		gdo0.Watch(embd.EdgeRising, func(pin embd.DigitalPin) {
+		cc1101.gdo0.Watch(embd.EdgeRising, func(pin embd.DigitalPin) {
 			log.Println("Packet arrived")
 			defer cc1101.SetRx()
 			defer cc1101.SetIdle()
@@ -230,6 +285,16 @@ func (c *CC1101) ReadBurst(address byte, num byte) ([]byte, error) {
 
 	err := c.bus.TransferAndReceiveData(buf)
 	if err != nil {
+		return nil, err
+	}
+	return buf[1:], nil
+}
+
+// ReadFIFO reads n bytes from the RX FIFO in a single burst.
+func (c *CC1101) ReadFIFO(n int) ([]byte, error) {
+	buf := make([]byte, n+1)
+	buf[0] = RXFIFO | READ_BURST
+	if err := c.bus.TransferAndReceiveData(buf); err != nil {
 		return nil, err
 	}
 	return buf[1:], nil

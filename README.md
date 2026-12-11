@@ -120,3 +120,24 @@ to complement the remote control of the radiators.
 
 
 
+
+## Sniff mode
+
+To work out why a controller isn't understood, the `control` service can run as a receive-only logger instead of controlling the heating.
+Set these as device variables in the balena dashboard (the service restarts when they change):
+
+| Variable | Meaning |
+|---|---|
+| `SNIFF` | Profile to use: `basic`, `sync16`, `wide` or `raw` (`1` means `basic`). Unset it to go back to heating control. |
+| `SNIFF_REGS` | Extra CC1101 register overrides, e.g. `MDMCFG4=0x85,DEVIATN=0x40,SYNC1=0x12` |
+| `SNIFF_RSSI` | Log any RF activity above this level in dBm, even if nothing decodes (default `-80`). |
+| `SNIFF_FROST` | Set to `false` to skip putting the configured radiators into frost mode before sniffing. |
+
+Output goes to the service logs and the most recent lines are served as plain text on port 80.
+
+The profiles go from strict to permissive:
+
+* `basic`: the heating radio settings (32-bit `d391d391` sync word), but packets with bad CRCs are logged as well.
+* `sync16`: accepts a single 16-bit sync word.
+* `wide`: `sync16` with a 203 kHz receive filter instead of 58 kHz.
+* `raw`: no sync word. Captures 60 bytes whenever the signal is strong and searches them in software for a preamble, the sync word (in either polarity) and a valid packet, with and without whitening.
