@@ -245,3 +245,10 @@ func (c *recordingClock) Sleep(d time.Duration) {
 	c.r.log("sleep %v", d)
 	c.Advance(d)
 }
+
+// FakeClock returns the clockwork.FakeClock behind Clock, for tests that
+// need to advance time or wait for timers.
+func (r *Recorder) FakeClock() *clockwork.FakeClock {
+	r.Clock()
+	return r.clock.FakeClock
+}

@@ -355,54 +355,56 @@ func (cc1101 *CC1101) Reset() error {
 	return err
 }
 
+// baseRegisters is the radio's base configuration, written by Init in this
+// order. It is set up for the legacy radiators.
+var baseRegisters = []radio.Reg{
+	{Addr: FSCTRL1, Val: config.FSCTRL1},
+	{Addr: FSCTRL0, Val: config.FSCTRL0},
+	{Addr: FREQ2, Val: config.FREQ2},
+	{Addr: FREQ1, Val: config.FREQ1},
+	{Addr: FREQ0, Val: config.FREQ0},
+	{Addr: MDMCFG4, Val: config.MDMCFG4},
+	{Addr: MDMCFG3, Val: config.MDMCFG3},
+	{Addr: MDMCFG2, Val: config.MDMCFG2},
+	{Addr: MDMCFG1, Val: config.MDMCFG1},
+	{Addr: MDMCFG0, Val: config.MDMCFG0},
+	{Addr: CHANNR, Val: config.CHANNR},
+	{Addr: DEVIATN, Val: config.DEVIATN},
+	{Addr: FREND1, Val: config.FREND1},
+	{Addr: FREND0, Val: config.FREND0},
+	{Addr: MCSM0, Val: config.MCSM0},
+	{Addr: FOCCFG, Val: config.FOCCFG},
+	{Addr: BSCFG, Val: config.BSCFG},
+	{Addr: AGCCTRL2, Val: config.AGCCTRL2},
+	{Addr: AGCCTRL1, Val: config.AGCCTRL1},
+	{Addr: AGCCTRL0, Val: config.AGCCTRL0},
+	{Addr: FSCAL3, Val: config.FSCAL3},
+	{Addr: FSCAL2, Val: config.FSCAL2},
+	{Addr: FSCAL1, Val: config.FSCAL1},
+	{Addr: FSCAL0, Val: config.FSCAL0},
+	{Addr: FSTEST, Val: config.FSTEST},
+	{Addr: TEST2, Val: config.TEST2},
+	{Addr: TEST1, Val: config.TEST1},
+	{Addr: TEST0, Val: config.TEST0},
+	{Addr: IOCFG2, Val: config.IOCFG2},
+	{Addr: IOCFG1, Val: config.IOCFG1},
+	{Addr: IOCFG0, Val: config.IOCFG0},
+	{Addr: PKTCTRL1, Val: config.PKTCTRL1},
+	{Addr: PKTCTRL0, Val: config.PKTCTRL0},
+	{Addr: ADDR, Val: config.ADDR},
+	{Addr: PKTLEN, Val: config.PKTLEN},
+}
+
+// BaseRegisters returns the radio's base configuration, so that code which
+// changes registers for another protocol can put them back.
+func BaseRegisters() []radio.Reg {
+	return append([]radio.Reg(nil), baseRegisters...)
+}
+
 func (c *CC1101) Init() error {
-	c.WriteSingleByte(FSCTRL1, config.FSCTRL1)
-	c.WriteSingleByte(FSCTRL0, config.FSCTRL0)
-
-	c.WriteSingleByte(FREQ2, config.FREQ2)
-	c.WriteSingleByte(FREQ1, config.FREQ1)
-	c.WriteSingleByte(FREQ0, config.FREQ0)
-
-	c.WriteSingleByte(MDMCFG4, config.MDMCFG4)
-	c.WriteSingleByte(MDMCFG3, config.MDMCFG3)
-	c.WriteSingleByte(MDMCFG2, config.MDMCFG2)
-	c.WriteSingleByte(MDMCFG1, config.MDMCFG1)
-	c.WriteSingleByte(MDMCFG0, config.MDMCFG0)
-
-	c.WriteSingleByte(CHANNR, config.CHANNR)
-	c.WriteSingleByte(DEVIATN, config.DEVIATN)
-	c.WriteSingleByte(FREND1, config.FREND1)
-	c.WriteSingleByte(FREND0, config.FREND0)
-	c.WriteSingleByte(MCSM0, config.MCSM0)
-	c.WriteSingleByte(FOCCFG, config.FOCCFG)
-	c.WriteSingleByte(BSCFG, config.BSCFG)
-
-	c.WriteSingleByte(AGCCTRL2, config.AGCCTRL2)
-	c.WriteSingleByte(AGCCTRL1, config.AGCCTRL1)
-	c.WriteSingleByte(AGCCTRL0, config.AGCCTRL0)
-
-	c.WriteSingleByte(FSCAL3, config.FSCAL3)
-	c.WriteSingleByte(FSCAL2, config.FSCAL2)
-	c.WriteSingleByte(FSCAL1, config.FSCAL1)
-	c.WriteSingleByte(FSCAL0, config.FSCAL0)
-
-	c.WriteSingleByte(FSTEST, config.FSTEST)
-	c.WriteSingleByte(TEST2, config.TEST2)
-	c.WriteSingleByte(TEST1, config.TEST1)
-	c.WriteSingleByte(TEST0, config.TEST0)
-
-	c.WriteSingleByte(IOCFG2, config.IOCFG2)
-	c.WriteSingleByte(IOCFG1, config.IOCFG1)
-	c.WriteSingleByte(IOCFG0, config.IOCFG0)
-
-	// Two status bytes appended to payload: RSSI LQI and CRC OK.
-	c.WriteSingleByte(PKTCTRL1, config.PKTCTRL1)
-	// No address check, data whitening off, CRC enable, variable length packets.
-	c.WriteSingleByte(PKTCTRL0, config.PKTCTRL0)
-
-	c.WriteSingleByte(ADDR, config.ADDR)
-	// Max packet length 61 bytes.
-	c.WriteSingleByte(PKTLEN, config.PKTLEN)
+	for _, r := range baseRegisters {
+		c.WriteSingleByte(r.Addr, r.Val)
+	}
 	return nil
 }
 
