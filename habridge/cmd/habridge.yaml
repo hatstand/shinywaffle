@@ -54,8 +54,10 @@ mqtt:
 zones:
   - name: Study
     addresses: ["2e04"]
+  # 2bdc (the old Kitchen radiator) was replaced by a Mill heater, which Home
+  # Assistant drives through its Mill integration. 2bdb is the one left.
   - name: Living Room
-    addresses: ["2bdb", "2bdc"]
+    addresses: ["2bdb"]
   - name: Bedroom
     addresses: ["2b76"]
   - name: Hall
