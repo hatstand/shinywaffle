@@ -22,6 +22,7 @@ import (
 	"github.com/grpc-ecosystem/grpc-gateway/runtime"
 	"github.com/hatstand/shinywaffle/calendar"
 	"github.com/hatstand/shinywaffle/control"
+	"github.com/hatstand/shinywaffle/sniff"
 	"github.com/hatstand/shinywaffle/telemetry"
 	"github.com/hatstand/shinywaffle/weather"
 	"github.com/jonstaryuk/gcloudzap"
@@ -43,6 +44,14 @@ var config = flag.String("config", "config.textproto", "Path to config proto")
 var dryRun = flag.Bool("n", false, "Disables radiator commands")
 var port = flag.Int("port", 8081, "Status port")
 var grpcPort = flag.Int("grpc", 8082, "GRPC service port")
+
+// Sniff mode replaces heating control with a receive-only packet logger. The
+// defaults come from environment variables so it can be toggled from the
+// balena dashboard without a redeploy.
+var sniffProfile = flag.String("sniff", os.Getenv("SNIFF"), "If set, don't control heating; log received RF traffic using this profile ("+strings.Join(sniff.ProfileNames(), ", ")+")")
+var sniffRegs = flag.String("sniff_regs", os.Getenv("SNIFF_REGS"), "Extra CC1101 register overrides for sniff mode, e.g. MDMCFG4=0x85,DEVIATN=0x40")
+var sniffRSSI = flag.Int("sniff_rssi", envInt("SNIFF_RSSI", -80), "Log RF activity above this level (dBm) in sniff mode")
+var sniffFrost = flag.Bool("sniff_frost", os.Getenv("SNIFF_FROST") != "false", "Put configured radiators in frost mode before sniffing, since nothing controls them while sniffing")
 
 var (
 	statusHtml = template.Must(template.New("status.html").Funcs(template.FuncMap{
@@ -146,6 +155,13 @@ func createLogger(ctx context.Context) (*zap.SugaredLogger, error) {
 
 func main() {
 	flag.Parse()
+
+	if *sniffProfile != "" {
+		if err := runSniffer(); err != nil {
+			log.Fatalf("sniffer failed: %v", err)
+		}
+		return
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
