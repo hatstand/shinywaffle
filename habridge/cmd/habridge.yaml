@@ -43,13 +43,14 @@ mqtt:
 #              regulate on their own sensors.
 #   off:       frost (default) or off (real off, legacy only).
 #
-# Example tempco zone (not enabled):
+# The Study's radiator has been replaced by a Tempco one (radiator
+# d0e4b009, paired with remote d030532d). Once tempco is verified on
+# hardware, replace the Study zone below with:
 #
-#   - name: Bedroom
+#   - name: Study
 #     protocol: tempco
 #     remote: d030532d
 #     addresses: ["d0e4b009"]
-#     mode: setpoint
 zones:
   - name: Study
     addresses: ["2e04"]
