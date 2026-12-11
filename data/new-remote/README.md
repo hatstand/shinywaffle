@@ -159,8 +159,11 @@ schedule.
 
 ### Room temperature
 
-`4b RR RR`, same °F × 10 encoding. Observed 0x026d–0x028a (16.7–18.3 °C).
-It rose while the remote was being handled and fell back afterwards.
+`4b RR RR`, same °F × 10 encoding. Observed 0x026d–0x028d (16.7–18.5 °C).
+It rose while the remote was being handled and fell back afterwards. It's
+sent in every state packet whatever the `Sd` setting is. The radiator only
+regulates on it when the `Sd Int` flag is set (see settings flags above), so
+a controller can supply a reading from its own sensor here.
 
 ### Clock (long packet only)
 
