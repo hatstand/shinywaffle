@@ -17,13 +17,6 @@ services:
     restart: always
     privileged: true
     network_mode: host
-  agent:
-    build:
-      context: .
-      dockerfile: ./agent/Dockerfile
-    restart: always
-    volumes:
-      - 'grafana-data:/var/lib/grafana'
   tailscale:
     build:
       context: .
@@ -38,5 +31,4 @@ services:
     volumes:
       - 'tailscale-data:/var/lib/tailscale'
 volumes:
-  grafana-data:
   tailscale-data:
