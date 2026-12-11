@@ -161,28 +161,60 @@ type CC1101 struct {
 	lock sync.Mutex
 }
 
+// Hardware is the boundary between this package and the Raspberry Pi: SPI,
+// GPIO and deliberate delays. Production uses embd and time.Sleep; tests swap
+// it with SetHardwareForTest to record every interaction with the radio.
+type Hardware struct {
+	InitSPI   func() error
+	InitGPIO  func() error
+	CloseSPI  func() error
+	CloseGPIO func() error
+	NewSPIBus func(mode, channel byte, speed, bpw, delay int) embd.SPIBus
+	NewPin    func(key interface{}) (embd.DigitalPin, error)
+	Sleep     func(d time.Duration)
+}
+
+var defaultHardware = Hardware{
+	InitSPI:   embd.InitSPI,
+	InitGPIO:  embd.InitGPIO,
+	CloseSPI:  embd.CloseSPI,
+	CloseGPIO: embd.CloseGPIO,
+	NewSPIBus: embd.NewSPIBus,
+	NewPin:    embd.NewDigitalPin,
+	Sleep:     time.Sleep,
+}
+
+var hw = defaultHardware
+
+// SetHardwareForTest replaces the hardware layer and returns a function that
+// restores the real one. Only for tests.
+func SetHardwareForTest(h Hardware) (restore func()) {
+	hw = h
+	return func() { hw = defaultHardware }
+}
+
 // openHardware initialises SPI and the GDO pins without touching the radio.
 func openHardware() (*CC1101, error) {
-	if err := embd.InitSPI(); err != nil {
+	if err := hw.InitSPI(); err != nil {
 		return nil, err
 	}
-	if err := embd.InitGPIO(); err != nil {
+	if err := hw.InitGPIO(); err != nil {
 		return nil, err
 	}
 
-	gdo0, err := embd.NewDigitalPin(*gdo0pin)
+	gdo0, err := hw.NewPin(*gdo0pin)
 	if err != nil {
 		return nil, err
 	}
 	gdo0.SetDirection(embd.In)
 
-	gdo2, err := embd.NewDigitalPin(*gdo2pin)
+	gdo2, err := hw.NewPin(*gdo2pin)
 	if err != nil {
 		return nil, err
 	}
 	gdo2.SetDirection(embd.In)
 
-	bus := embd.NewSPIBus(embd.SPIMode0, 0, 50000, 8, 0)
+	bus := hw.NewSPIBus(embd.SPIMode0, 0, 50000, 8, 0)
 
 	return &CC1101{
 		bus:  bus,
@@ -204,7 +236,7 @@ func OpenCC1101() (*CC1101, error) {
 		return nil, err
 	}
 	// Give the chip time to come back up after the reset.
-	time.Sleep(time.Millisecond)
+	hw.Sleep(time.Millisecond)
 	if err := c.SelfTest(); err != nil {
 		c.Close()
 		return nil, err
@@ -253,8 +285,8 @@ func (c *CC1101) Close() {
 	c.bus.Close()
 	c.gdo0.Close()
 	c.gdo2.Close()
-	embd.CloseGPIO()
-	embd.CloseSPI()
+	hw.CloseGPIO()
+	hw.CloseSPI()
 }
 
 func (cc1101 *CC1101) Strobe(address byte) (byte, error) {
@@ -401,7 +433,7 @@ func (cc1101 *CC1101) SetSyncWord(word uint16) error {
 func (c *CC1101) SetState(state byte) error {
 	_, err := c.Strobe(state)
 	// Worst case state change is ~1ms for IDLE -> RX with calibration.
-	time.Sleep(1)
+	hw.Sleep(1)
 	return err
 }
 
