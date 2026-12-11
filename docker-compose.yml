@@ -22,6 +22,9 @@ services:
       context: .
       dockerfile: ./tailscale/Dockerfile
     restart: always
+    # Kernel networking: tailscaled creates tailscale0 in the host network
+    # namespace, so every host-network service can reach tailnet addresses.
+    privileged: true
     environment:
       - TAILSCALE_IP=false
     network_mode: host

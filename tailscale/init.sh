@@ -36,8 +36,18 @@ if [ -z "${TAILSCALE_HOSTNAME}" ]; then
     export TAILSCALE_HOSTNAME=${BALENA_DEVICE_NAME_AT_INIT}
 fi
 
+# Kernel mode needs the TUN device. Older balenaOS images don't always
+# create the node, so make it if it's missing.
+modprobe tun 2>/dev/null || true
+if [ ! -c /dev/net/tun ]; then
+    mkdir -p /dev/net
+    mknod /dev/net/tun c 10 200
+fi
+
 echo 'Starting tailscaled'
-tailscaled --tun=userspace-networking &
+# Kernel networking (tailscale0) rather than userspace, so other host-network
+# services such as habridge can connect to tailnet peers like the MQTT broker.
+tailscaled --state=/var/lib/tailscale/tailscaled.state &
 echo 'Polling for tailscaled to start'
 # tailscale status --json returns 0 when tailscaled is running, otherwise 1.
 while ! tailscale status --json >/dev/null 2>&1; do sleep 1; done
@@ -47,6 +57,8 @@ tailscale up \
 	--authkey "${TAILSCALE_KEY}" \
 	--hostname "${TAILSCALE_HOSTNAME}" \
 	--advertise-tags "${TAILSCALE_TAGS}" \
+	--netfilter-mode=off \
+	--accept-dns=false \
 	$@
 echo 'Tailscale started'
 
