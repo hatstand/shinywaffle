@@ -9,7 +9,6 @@ require (
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/coreos/go-systemd v0.0.0-20191104093116-d3cd4ed1dbcf
 	github.com/dchest/uniuri v1.2.0
-	github.com/disintegration/gift v1.2.1
 	github.com/eclipse/paho.mqtt.golang v1.5.2
 	github.com/felixge/pidctrl v0.0.0-20160307080219-7b13bcae7243
 	github.com/golang/mock v1.6.0
@@ -19,11 +18,8 @@ require (
 	github.com/jonstaryuk/gcloudzap v0.1.1
 	github.com/lestrrat/go-jwx v0.9.1
 	github.com/patrickmn/go-cache v2.1.0+incompatible
-	github.com/pbnjay/pixfont v0.0.0-20200714042608-33b744692567
 	github.com/prometheus/client_golang v1.25.0
 	github.com/smartystreets/goconvey v1.6.4
-	github.com/srwiley/oksvg v0.0.0-20261210181853-9c80e0ef424a
-	github.com/srwiley/rasterx v0.0.0-20261128054241-78f2104be592
 	github.com/wcharczuk/go-chart v2.0.1+incompatible
 	go.opencensus.io v0.24.0
 	go.opentelemetry.io/otel v1.48.0
@@ -39,7 +35,6 @@ require (
 	google.golang.org/grpc v1.86.0
 	gopkg.in/yaml.v3 v3.0.1
 	periph.io/x/conn/v3 v3.7.3
-	periph.io/x/devices/v3 v3.7.4
 	periph.io/x/host/v3 v3.8.5
 )
 
