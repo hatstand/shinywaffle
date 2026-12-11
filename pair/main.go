@@ -7,9 +7,13 @@ import (
 	"time"
 
 	"github.com/hatstand/shinywaffle"
+	"github.com/jonboulle/clockwork"
 )
 
 var address = flag.String("address", "", "Address in hexadecimal to pair as")
+
+// clock is replaced in tests so the pairing sequence can be recorded.
+var clock = clockwork.NewRealClock()
 
 func main() {
 	flag.Parse()
@@ -18,7 +22,10 @@ func main() {
 	if err != nil || len(addr) != 2 {
 		log.Fatal("Address must be exactly 2 bytes in hexadecimal")
 	}
+	pair(addr)
+}
 
+func pair(addr []byte) {
 	packetCh := make(chan []byte, 10)
 	cc1101 := shinywaffle.NewCC1101(packetCh)
 	defer cc1101.Close()
@@ -36,11 +43,11 @@ func main() {
 	packet = append(packet, 30)   // 15C Night time
 	packet = append(packet, 20)   // 10C Defrost
 
-	log.Printf("Pairing as: %s\n", *address)
+	log.Printf("Pairing as: %x\n", addr)
 	for i := 0; i < 10; i++ {
 		cc1101.Send(packet)
 		cc1101.Send(packet)
 		cc1101.Send(packet)
-		time.Sleep(1 * time.Second)
+		clock.Sleep(1 * time.Second)
 	}
 }
