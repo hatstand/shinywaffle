@@ -1,6 +1,38 @@
 name: push
 on: push
 jobs:
+  # Reports known vulnerabilities reachable from our code, in both
+  # dependencies and the Go standard library. A separate job so a new
+  # advisory doesn't block deploys.
+  govulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Setup Go environment
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27'
+
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Run govulncheck (native)
+        run: govulncheck -show verbose ./...
+
+      # The Pi Zero W build is GOARCH=arm, which pulls in different
+      # golang.org/x/sys code paths.
+      - name: Run govulncheck (arm)
+        if: always()
+        env:
+          GOOS: linux
+          GOARCH: arm
+          GOARM: '6'
+        run: govulncheck -show verbose ./...
+
   test:
     name: go test
     runs-on: ubuntu-latest
